@@ -23,6 +23,9 @@
  */
 package de.schliweb.bluesharpbendingapp.app;
 
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -46,6 +49,10 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import de.schliweb.bluesharpbendingapp.R;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Small things all screens need. The screens are built in code from the platform's own views. */
 final class Ui {
@@ -60,6 +67,38 @@ final class Ui {
       task.run();
     } else {
       MAIN.post(task);
+    }
+  }
+
+  /** The dialogs that are open, by the activity that showed them. */
+  private static final Map<Activity, List<Dialog>> DIALOGS = new WeakHashMap<>();
+
+  /** Shows a dialog and remembers it, so that it can be closed with its activity. */
+  static AlertDialog show(Activity activity, AlertDialog.Builder builder) {
+    return show(activity, builder.create());
+  }
+
+  /** Shows a dialog and remembers it, so that it can be closed with its activity. */
+  static AlertDialog show(Activity activity, AlertDialog dialog) {
+    List<Dialog> open = DIALOGS.computeIfAbsent(activity, key -> new ArrayList<>());
+    open.removeIf(each -> !each.isShowing());
+    open.add(dialog);
+    dialog.show();
+    return dialog;
+  }
+
+  /**
+   * Closes the dialogs of an activity that ends. A dialog that outlives its activity has lost its
+   * window, and what it would do belongs to an activity that is gone.
+   */
+  static void closeDialogs(Activity activity) {
+    List<Dialog> open = DIALOGS.remove(activity);
+    if (open != null) {
+      for (Dialog each : open) {
+        if (each.isShowing()) {
+          each.dismiss();
+        }
+      }
     }
   }
 

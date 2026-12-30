@@ -25,8 +25,18 @@ package de.schliweb.bluesharpbendingapp.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.favorites.Favorite;
@@ -35,8 +45,8 @@ import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.util.List;
 
 /**
- * The favourites: pairs of tuning and key to change to with one touch. They are in the menu of the
- * top line; this is what can be done with them: save or remove the harp that is set, change to a
+ * The favourites: pairs of tuning and key to change to with one touch. The menu of the top line
+ * lists them, and one dialog does everything else: save the harp that is set, change to a
  * favourite, rename one, delete one.
  */
 final class Favorites {
@@ -44,21 +54,27 @@ final class Favorites {
   /** The holes of the harps the app knows; part of what makes a favourite. */
   private static final Integer HOLES = 10;
 
+  /** The id of the field for a name in its dialog; for tests. */
+  static final int FIELD = View.generateViewId();
+
   private final Activity activity;
   private final AppGraph graph;
-  private final Runnable onChanged;
+  private final Runnable onApplied;
+
+  /** The lines of the dialog that is open, one per favourite; for tests. */
+  private LinearLayout rows;
 
   /**
    * Creates the favourites of a window.
    *
-   * @param activity the activity that shows the questions
+   * @param activity the activity that shows the dialogs
    * @param graph the application's parts
-   * @param onChanged what to do when the favourites or the harp have changed
+   * @param onApplied what to do when the harp was changed to a favourite
    */
-  Favorites(Activity activity, AppGraph graph, Runnable onChanged) {
+  Favorites(Activity activity, AppGraph graph, Runnable onApplied) {
     this.activity = activity;
     this.graph = graph;
-    this.onChanged = onChanged;
+    this.onApplied = onApplied;
   }
 
   private String currentTuning() {
@@ -80,14 +96,22 @@ final class Favorites {
     }
   }
 
+  private boolean isCurrent(Favorite favorite) {
+    return favorite.matches(currentTuning(), null, currentKey(), HOLES);
+  }
+
   /** Whether the harp that is set is a favourite. */
   boolean isCurrentFavorite() {
-    try {
-      return graph.favorites().isCurrentFavorite(currentTuning(), null, currentKey(), HOLES);
-    } catch (RuntimeException e) {
-      LoggingUtils.logError("Reading the favourites failed", e);
-      return false;
+    for (Favorite favorite : all()) {
+      if (isCurrent(favorite)) {
+        return true;
+      }
     }
+    return false;
+  }
+
+  private static String name(String tuning, String key) {
+    return (tuning != null ? tuning : "") + " • " + (key != null ? key : "");
   }
 
   /** The name of a favourite: the one it was given, else its tuning and key. */
@@ -95,9 +119,7 @@ final class Favorites {
     if (favorite.label != null && !favorite.label.isEmpty()) {
       return favorite.label;
     }
-    String tuning = favorite.tuningId != null ? favorite.tuningId : "";
-    String key = favorite.key != null ? favorite.key : "";
-    return tuning + " • " + key;
+    return name(favorite.tuningId, favorite.key);
   }
 
   private static int indexOf(String[] values, String value, int otherwise) {
@@ -126,96 +148,183 @@ final class Favorites {
               graph.model().getStoredKeyIndex());
       graph.harp().handleTuneSelection(tune);
       graph.harp().handleKeySelection(key);
-      onChanged.run();
+      onApplied.run();
     } catch (RuntimeException e) {
       LoggingUtils.logError("Applying a favourite failed", e);
     }
   }
 
-  /** Saves the harp that is set as a favourite, or removes it if it is one. */
-  void toggleCurrent() {
-    try {
-      Favorite created = graph.favorites().toggle(currentTuning(), null, currentKey(), HOLES, null);
-      Toast.makeText(
-              activity,
-              created != null ? R.string.favs_saved : R.string.favs_removed,
-              Toast.LENGTH_SHORT)
-          .show();
-      onChanged.run();
-    } catch (RuntimeException e) {
-      LoggingUtils.logError("Changing a favourite failed", e);
+  // ---- The dialog
+
+  /**
+   * Shows the favourites. A touch on one changes the harp to it; beside each are the signs to
+   * rename and to delete it. Below is what saves the harp that is set, unless it is saved already.
+   * The dialog stays while favourites are saved, renamed and deleted.
+   *
+   * @return the dialog
+   */
+  AlertDialog manage() {
+    LinearLayout list = Ui.column(activity);
+    list.setPadding(Ui.dp(activity, 24), Ui.dp(activity, 8), Ui.dp(activity, 12), 0);
+    rows = list;
+    ScrollView scroll = new ScrollView(activity);
+    scroll.addView(list);
+    AlertDialog dialog =
+        Ui.show(
+            activity,
+            new AlertDialog.Builder(activity)
+                .setTitle(R.string.favs_manage)
+                .setView(scroll)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.favs_add, null));
+    // Set here and not with the builder, which would close the dialog on a touch.
+    dialog
+        .getButton(DialogInterface.BUTTON_NEUTRAL)
+        .setOnClickListener(v -> askToSave(() -> fill(dialog)));
+    fill(dialog);
+    return dialog;
+  }
+
+  /** The lines of the dialog that is open; for tests. */
+  LinearLayout rows() {
+    return rows;
+  }
+
+  private void fill(AlertDialog dialog) {
+    LinearLayout list = rows;
+    list.removeAllViews();
+    boolean hasCurrent = false;
+    for (Favorite favorite : all()) {
+      boolean isCurrent = isCurrent(favorite);
+      hasCurrent |= isCurrent;
+      LinearLayout row = new LinearLayout(activity);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      row.setGravity(Gravity.CENTER_VERTICAL);
+
+      // The harp that is set is the one in bold.
+      TextView name = Ui.text(activity, label(favorite), false);
+      name.setTypeface(Typeface.DEFAULT, isCurrent ? Typeface.BOLD : Typeface.NORMAL);
+      name.setGravity(Gravity.CENTER_VERTICAL);
+      name.setMinHeight(Ui.dp(activity, 48));
+      name.setBackgroundResource(R.drawable.plain_button);
+      name.setSelected(isCurrent);
+      name.setOnClickListener(
+          v -> {
+            dialog.dismiss();
+            apply(favorite);
+          });
+      row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+      row.addView(
+          sign(R.drawable.ic_edit, R.string.favs_rename, label(favorite)),
+          new LinearLayout.LayoutParams(Ui.dp(activity, 48), Ui.dp(activity, 48)));
+      row.getChildAt(1).setOnClickListener(v -> askForName(favorite, () -> fill(dialog)));
+      row.addView(
+          sign(R.drawable.ic_delete, R.string.favs_delete, label(favorite)),
+          new LinearLayout.LayoutParams(Ui.dp(activity, 48), Ui.dp(activity, 48)));
+      row.getChildAt(2).setOnClickListener(v -> askToDelete(favorite, () -> fill(dialog)));
+      list.addView(row, Ui.wide());
     }
+    dialog
+        .getButton(DialogInterface.BUTTON_NEUTRAL)
+        .setVisibility(hasCurrent ? View.GONE : View.VISIBLE);
   }
 
-  /** Shows all favourites to choose one to rename or delete. */
-  void manage() {
-    List<Favorite> list = all();
-    CharSequence[] names = new CharSequence[list.size()];
-    for (int i = 0; i < names.length; i++) {
-      names[i] = label(list.get(i));
-    }
-    new AlertDialog.Builder(activity)
-        .setTitle(R.string.favs_manage)
-        .setItems(names, (dialog, which) -> askWhatToDoWith(list.get(which)))
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
+  /** A sign to press in a line; a screen reader hears what it does and to which favourite. */
+  private ImageButton sign(int picture, int does, String toWhat) {
+    ImageButton button = new ImageButton(activity);
+    button.setImageResource(picture);
+    button.setImageTintList(
+        android.content.res.ColorStateList.valueOf(activity.getColor(R.color.accent)));
+    button.setBackgroundResource(R.drawable.plain_button);
+    button.setContentDescription(activity.getString(does) + ": " + toWhat);
+    button.setTooltipText(activity.getString(does));
+    return button;
   }
 
-  /** Asks whether to rename or to delete a favourite. */
-  void askWhatToDoWith(Favorite favorite) {
-    CharSequence[] choices = {
-      activity.getString(R.string.favs_rename), activity.getString(R.string.favs_delete)
-    };
-    new AlertDialog.Builder(activity)
-        .setTitle(label(favorite))
-        .setItems(
-            choices,
-            (dialog, which) -> {
-              if (which == 0) {
-                askForName(favorite);
-              } else {
-                askToDelete(favorite);
-              }
-            })
-        .show();
-  }
-
-  private void askForName(Favorite favorite) {
+  /** A field for a name in a dialog, with the keyboard open and the name selected. */
+  private EditText nameField(String name) {
     EditText field = Ui.boxed(new EditText(activity));
+    field.setId(FIELD);
     field.setSingleLine();
-    field.setText(label(favorite));
+    field.setText(name);
     field.setSelectAllOnFocus(true);
+    return field;
+  }
+
+  private AlertDialog showWithField(AlertDialog.Builder builder, EditText field) {
     FrameLayout holder = new FrameLayout(activity);
     int edge = Ui.dp(activity, 24);
     holder.setPadding(edge, Ui.dp(activity, 8), edge, 0);
     holder.addView(field);
-    new AlertDialog.Builder(activity)
-        .setTitle(R.string.favs_rename)
-        .setView(holder)
-        .setPositiveButton(
-            android.R.string.ok,
-            (dialog, which) -> {
-              String name = field.getText().toString().trim();
-              if (!name.isEmpty()) {
-                graph.favorites().rename(favorite.id, name);
-                onChanged.run();
-              }
-            })
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
+    AlertDialog dialog = builder.setView(holder).create();
+    if (dialog.getWindow() != null) {
+      dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+    }
+    Ui.show(activity, dialog);
+    field.requestFocus();
+    return dialog;
   }
 
-  private void askToDelete(Favorite favorite) {
-    new AlertDialog.Builder(activity)
-        .setTitle(R.string.favs_delete)
-        .setMessage(R.string.favs_delete_confirm)
-        .setPositiveButton(
-            android.R.string.ok,
-            (dialog, which) -> {
-              graph.favorites().remove(favorite.id);
-              onChanged.run();
-            })
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
+  /**
+   * Asks under which name to save the harp that is set; its tuning and key are proposed.
+   *
+   * @param then what to do when it is saved
+   */
+  void askToSave(Runnable then) {
+    String tuning = currentTuning();
+    String key = currentKey();
+    String proposed = name(tuning, key);
+    EditText field = nameField(proposed);
+    showWithField(
+        new AlertDialog.Builder(activity)
+            .setTitle(R.string.favs_add)
+            .setPositiveButton(
+                android.R.string.ok,
+                (dialog, which) -> {
+                  String name = field.getText().toString().trim();
+                  // Without a name of its own a favourite is called by its tuning and key.
+                  String label = name.isEmpty() || name.equals(proposed) ? null : name;
+                  if (!graph.favorites().isCurrentFavorite(tuning, null, key, HOLES)) {
+                    graph.favorites().toggle(tuning, null, key, HOLES, label);
+                    Toast.makeText(activity, R.string.favs_saved, Toast.LENGTH_SHORT).show();
+                  }
+                  then.run();
+                })
+            .setNegativeButton(android.R.string.cancel, null),
+        field);
+  }
+
+  private void askForName(Favorite favorite, Runnable then) {
+    EditText field = nameField(label(favorite));
+    showWithField(
+        new AlertDialog.Builder(activity)
+            .setTitle(R.string.favs_rename)
+            .setPositiveButton(
+                android.R.string.ok,
+                (dialog, which) -> {
+                  String name = field.getText().toString().trim();
+                  // An empty name gives the favourite back the name of its tuning and key.
+                  graph.favorites().rename(favorite.id, name.isEmpty() ? null : name);
+                  then.run();
+                })
+            .setNegativeButton(android.R.string.cancel, null),
+        field);
+  }
+
+  private void askToDelete(Favorite favorite, Runnable then) {
+    Ui.show(
+        activity,
+        new AlertDialog.Builder(activity)
+            .setTitle(label(favorite))
+            .setMessage(R.string.favs_delete_confirm)
+            .setPositiveButton(
+                R.string.favs_delete,
+                (dialog, which) -> {
+                  graph.favorites().remove(favorite.id);
+                  Toast.makeText(activity, R.string.favs_removed, Toast.LENGTH_SHORT).show();
+                  then.run();
+                })
+            .setNegativeButton(android.R.string.cancel, null));
   }
 }

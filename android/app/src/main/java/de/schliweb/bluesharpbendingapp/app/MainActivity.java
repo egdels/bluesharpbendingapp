@@ -82,11 +82,11 @@ public final class MainActivity extends Activity implements MainWindow {
   }
 
   private static final String STATE_PAGE = "page";
+  private static final String STATE_EXPLAINING = "explaining";
   private static final int REQUEST_MICROPHONE = 1;
   private static final int GROUP_PAGES = 0;
   private static final int GROUP_FAVORITES = 1;
   private static final int GROUP_MANAGE = 2;
-  static final int MENU_TOGGLE_FAVORITE = 100;
   static final int MENU_MANAGE_FAVORITES = 101;
   static final int MENU_FIRST_FAVORITE = 1000;
 
@@ -101,6 +101,7 @@ public final class MainActivity extends Activity implements MainWindow {
 
   private Page page = Page.HARP;
   private Object backCallback;
+  private AlertDialog explanation;
 
   // The controllers ask for these from their own threads.
   private volatile HarpScreen harp;
@@ -113,7 +114,7 @@ public final class MainActivity extends Activity implements MainWindow {
     application = (BlueSharpBendingApplication) getApplication();
     graph = application.graph();
     application.mainWindow().attach(this);
-    favorites = new Favorites(this, graph, this::favoritesChanged);
+    favorites = new Favorites(this, graph, this::favoriteApplied);
 
     setContentView(build());
     if (savedInstanceState != null) {
@@ -121,6 +122,10 @@ public final class MainActivity extends Activity implements MainWindow {
     }
     show(page);
 
+    if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_EXPLAINING)) {
+      // The explanation was open when the activity was created anew, e.g. by turning the device.
+      explainMicrophone();
+    }
     if (!hasMicrophonePermission() && savedInstanceState == null) {
       if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
         explainMicrophone();
@@ -134,6 +139,7 @@ public final class MainActivity extends Activity implements MainWindow {
   protected void onSaveInstanceState(Bundle outState) {
     super.onSaveInstanceState(outState);
     outState.putString(STATE_PAGE, page.name());
+    outState.putBoolean(STATE_EXPLAINING, explanation != null && explanation.isShowing());
   }
 
   @Override
@@ -157,6 +163,7 @@ public final class MainActivity extends Activity implements MainWindow {
     if (left != null && isFinishing()) {
       left.leave();
     }
+    Ui.closeDialogs(this);
     application.mainWindow().detach(this);
   }
 
@@ -220,7 +227,7 @@ public final class MainActivity extends Activity implements MainWindow {
 
   /**
    * The menu of the top line: the screens, then the favourites to change to with one touch, then
-   * what saves the harp that is set as a favourite, or removes it, and what renames and deletes.
+   * the dialog that saves the harp that is set as a favourite and renames and deletes them.
    */
   PopupMenu menu(View anchor) {
     PopupMenu menu = new PopupMenu(this, anchor);
@@ -228,34 +235,26 @@ public final class MainActivity extends Activity implements MainWindow {
     for (int i = 0; i < pages.length; i++) {
       menu.getMenu().add(GROUP_PAGES, i, i, pages[i].title);
     }
+    // A star marks the favourites, which a touch changes the harp to, among the screens.
     List<Favorite> list = favorites.all();
     int order = pages.length;
     for (int i = 0; i < list.size(); i++) {
       menu.getMenu()
-          .add(GROUP_FAVORITES, MENU_FIRST_FAVORITE + i, order++, Favorites.label(list.get(i)));
+          .add(
+              GROUP_FAVORITES,
+              MENU_FIRST_FAVORITE + i,
+              order++,
+              "\u2605 " + Favorites.label(list.get(i)));
     }
-    menu.getMenu()
-        .add(
-            GROUP_MANAGE,
-            MENU_TOGGLE_FAVORITE,
-            order++,
-            favorites.isCurrentFavorite() ? R.string.favs_delete : R.string.favs_add);
-    if (!list.isEmpty()) {
-      menu.getMenu().add(GROUP_MANAGE, MENU_MANAGE_FAVORITES, order, R.string.favs_manage);
-    }
+    menu.getMenu().add(GROUP_MANAGE, MENU_MANAGE_FAVORITES, order, R.string.favs_manage);
     menu.getMenu().setGroupDividerEnabled(true);
     menu.setOnMenuItemClickListener(
         item -> {
           int id = item.getItemId();
           if (id == MENU_MANAGE_FAVORITES) {
             favorites.manage();
-          } else if (id == MENU_TOGGLE_FAVORITE) {
-            favorites.toggleCurrent();
           } else if (id >= MENU_FIRST_FAVORITE) {
             favorites.apply(list.get(id - MENU_FIRST_FAVORITE));
-            if (page != Page.HARP) {
-              show(Page.HARP);
-            }
           } else {
             show(pages[id]);
           }
@@ -264,9 +263,11 @@ public final class MainActivity extends Activity implements MainWindow {
     return menu;
   }
 
-  /** The harp was changed to a favourite: it shows the new notes if it is shown. */
-  private void favoritesChanged() {
-    if (harp != null) {
+  /** The harp was changed to a favourite: it is shown, with the new notes. */
+  private void favoriteApplied() {
+    if (page != Page.HARP) {
+      show(Page.HARP);
+    } else {
       graph.harp().initNotes();
     }
   }
@@ -460,40 +461,44 @@ public final class MainActivity extends Activity implements MainWindow {
   }
 
   private void explainMicrophone() {
-    new AlertDialog.Builder(this)
-        .setTitle(R.string.permission_information_title)
-        .setMessage(R.string.permission_information_message)
-        .setCancelable(false)
-        .setPositiveButton(
-            R.string.permission_request_button, (dialog, which) -> askForMicrophone())
-        .setNegativeButton(
-            R.string.permission_information_button_label, (dialog, which) -> dialog.cancel())
-        .show();
+    explanation =
+        Ui.show(
+            this,
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.permission_information_title)
+                .setMessage(R.string.permission_information_message)
+                .setCancelable(false)
+                .setPositiveButton(
+                    R.string.permission_request_button, (dialog, which) -> askForMicrophone())
+                .setNegativeButton(
+                    R.string.permission_information_button_label,
+                    (dialog, which) -> dialog.cancel()));
   }
 
   private void tellMicrophoneIsBlocked() {
     if (isFinishing() || isDestroyed()) {
       return;
     }
-    new AlertDialog.Builder(this)
-        .setTitle(R.string.permission_information_title)
-        .setMessage(R.string.permission_denied_message)
-        .setPositiveButton(
-            R.string.permission_settings_button,
-            (dialog, which) -> {
-              Intent intent =
-                  new Intent(
-                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                      Uri.fromParts("package", getPackageName(), null));
-              try {
-                startActivity(intent);
-              } catch (ActivityNotFoundException e) {
-                LoggingUtils.logWarning("No settings activity found", e.getMessage());
-              }
-            })
-        .setNegativeButton(
-            R.string.permission_information_button_label, (dialog, which) -> dialog.cancel())
-        .show();
+    Ui.show(
+        this,
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.permission_information_title)
+            .setMessage(R.string.permission_denied_message)
+            .setPositiveButton(
+                R.string.permission_settings_button,
+                (dialog, which) -> {
+                  Intent intent =
+                      new Intent(
+                          Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                          Uri.fromParts("package", getPackageName(), null));
+                  try {
+                    startActivity(intent);
+                  } catch (ActivityNotFoundException e) {
+                    LoggingUtils.logWarning("No settings activity found", e.getMessage());
+                  }
+                })
+            .setNegativeButton(
+                R.string.permission_information_button_label, (dialog, which) -> dialog.cancel()));
   }
 
   // ---- The window of the shared code

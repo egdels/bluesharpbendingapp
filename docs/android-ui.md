@@ -15,7 +15,7 @@ All of it is in `android/app/src/main/java/de/schliweb/bluesharpbendingapp/app`:
 | `BlueSharpBendingApplication`, `AppGraph` | The application's parts (model, controllers, favourites, microphone), put together by hand once per process, so that they outlive an activity that is created anew. |
 | `MainActivity` | The one activity. It draws its own top line (title, back, menu) and shows one of four screens. It is the `MainWindow` of the shared controllers. |
 | `HarpScreen` | The harp with its notes, the note shown large, and the line with key, tuning and playing technique. |
-| `Favorites` | What can be done with the favourites (save, change to, rename, delete). They are in the menu of the top line, not on the harp. |
+| `Favorites` | The favourites. The menu of the top line lists them, marked with a star, to change to one with a touch; "Manage favorites" opens the one dialog that saves the harp that is set, renames and deletes. |
 | `TrainingScreen`, `SettingsScreen`, `AboutScreen` | The other three screens. |
 | `NoteView` | One note, drawn by the app itself: a rounded field, the name, and the line that shows the distance from the pitch. |
 | `Choice` | A drop-down list that reports only what the user selects, not what the app shows. |

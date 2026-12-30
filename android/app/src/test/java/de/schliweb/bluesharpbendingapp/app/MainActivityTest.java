@@ -35,8 +35,11 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.PopupMenu;
+import android.widget.TextView;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.view.MainWindow;
 import java.util.ArrayList;
@@ -54,6 +57,8 @@ import org.robolectric.shadows.ShadowDialog;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class MainActivityTest {
+
+  private static final int FIELD = Favorites.FIELD;
 
   private static void idle() {
     Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -213,42 +218,72 @@ public class MainActivityTest {
         "the notes and the large note only", 2, activity.harpScreen().root.getChildCount());
   }
 
+  private static AlertDialog latest() {
+    return (AlertDialog) ShadowDialog.getLatestDialog();
+  }
+
+  /** Saves the harp that is set through the dialog, under the name that is proposed or another. */
+  private static AlertDialog save(MainActivity activity, String name) {
+    AlertDialog manage = activity.favorites().manage();
+    idle();
+    manage.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+    idle();
+    AlertDialog ask = latest();
+    if (name != null) {
+      ((EditText) ((ViewGroup) ask.findViewById(android.R.id.custom)).findViewById(FIELD))
+          .setText(name);
+    }
+    ask.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
+    return manage;
+  }
+
   @Test
-  public void theMenuSavesTheHarpAsAFavoriteAndRemovesIt() {
+  public void theMenuListsTheFavoritesAndLeadsToTheirDialog() {
+    MainActivity activity = start().get();
+    List<String> before = titles(activity.menu(activity.menuButton()));
+    assertEquals(activity.getString(R.string.favs_manage), before.get(before.size() - 1));
+    assertEquals("the four screens and the dialog", 5, before.size());
+
+    save(activity, null).dismiss();
+
+    List<String> after = titles(activity.menu(activity.menuButton()));
+    assertTrue(after.toString(), after.contains("\u2605 RICHTER • C"));
+  }
+
+  @Test
+  public void theDialogSavesTheHarpUnderTheProposedNameAndStaysOpen() {
     MainActivity activity = start().get();
     AppGraph graph = ((BlueSharpBendingApplication) activity.getApplication()).graph();
-    List<String> before = titles(activity.menu(activity.menuButton()));
-    assertTrue(before.contains(activity.getString(R.string.favs_add)));
-    assertFalse(before.contains(activity.getString(R.string.favs_manage)));
 
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_TOGGLE_FAVORITE, 0);
-    idle();
+    AlertDialog manage = save(activity, null);
 
+    assertTrue("the dialog stays", manage.isShowing());
     assertEquals(1, graph.favorites().load().size());
-    List<String> after = titles(activity.menu(activity.menuButton()));
-    assertTrue(after.contains("RICHTER • C"));
-    assertTrue(after.contains(activity.getString(R.string.favs_delete)));
-    assertTrue(after.contains(activity.getString(R.string.favs_manage)));
+    assertNull("called by its tuning and key", graph.favorites().load().get(0).label);
+    assertEquals(1, activity.favorites().rows().getChildCount());
+    assertEquals(
+        "saved already: nothing to save",
+        View.GONE,
+        manage.getButton(DialogInterface.BUTTON_NEUTRAL).getVisibility());
+  }
 
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_TOGGLE_FAVORITE, 0);
-    idle();
-    assertEquals(0, graph.favorites().load().size());
+  @Test
+  public void aFavoriteCanBeSavedUnderAnotherName() {
+    MainActivity activity = start().get();
+    AppGraph graph = ((BlueSharpBendingApplication) activity.getApplication()).graph();
+
+    save(activity, "Blues in G");
+
+    assertEquals("Blues in G", graph.favorites().load().get(0).label);
+    assertTrue(titles(activity.menu(activity.menuButton())).contains("\u2605 Blues in G"));
   }
 
   @Test
   public void aFavoriteInTheMenuChangesTheHarpAndShowsIt() {
     MainActivity activity = start().get();
     AppGraph graph = ((BlueSharpBendingApplication) activity.getApplication()).graph();
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_TOGGLE_FAVORITE, 0);
+    save(activity, null).dismiss();
     int savedKey = graph.model().getStoredKeyIndex();
     graph.harp().handleKeySelection(savedKey + 1);
     activity.show(MainActivity.Page.SETTINGS);
@@ -266,61 +301,74 @@ public class MainActivityTest {
   }
 
   @Test
-  public void aFavoriteAppliedOnTheHarpShowsTheNewNotesAtOnce() {
+  public void aTouchOnAFavoriteInTheDialogChangesTheHarpAtOnce() {
     MainActivity activity = start().get();
     AppGraph graph = ((BlueSharpBendingApplication) activity.getApplication()).graph();
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_TOGGLE_FAVORITE, 0);
+    save(activity, null).dismiss();
     graph.harp().handleKeySelection(graph.model().getStoredKeyIndex() + 1);
     graph.harp().initNotes();
     idle();
     assertFalse("C4".equals(activity.harpScreen().note(1, 0).name()));
 
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_FIRST_FAVORITE, 0);
+    AlertDialog manage = activity.favorites().manage();
+    idle();
+    assertEquals(
+        "another harp is set: it can be saved",
+        View.VISIBLE,
+        manage.getButton(DialogInterface.BUTTON_NEUTRAL).getVisibility());
+    ((ViewGroup) activity.favorites().rows().getChildAt(0)).getChildAt(0).performClick();
     idle();
 
+    assertFalse(manage.isShowing());
     assertEquals("C4", activity.harpScreen().note(1, 0).name());
   }
 
   @Test
-  public void favoritesAreRenamedAndDeletedFromTheMenu() {
+  public void favoritesAreRenamedAndDeletedInTheDialog() {
     MainActivity activity = start().get();
     AppGraph graph = ((BlueSharpBendingApplication) activity.getApplication()).graph();
-    activity.show(MainActivity.Page.SETTINGS);
+    AlertDialog manage = save(activity, null);
+    ViewGroup row = (ViewGroup) activity.favorites().rows().getChildAt(0);
+
+    // Rename.
+    row.getChildAt(1).performClick();
     idle();
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_TOGGLE_FAVORITE, 0);
+    AlertDialog rename = latest();
+    ((EditText) ((ViewGroup) rename.findViewById(android.R.id.custom)).findViewById(FIELD))
+        .setText("Mine");
+    rename.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
+    assertEquals("Mine", graph.favorites().load().get(0).label);
+    row = (ViewGroup) activity.favorites().rows().getChildAt(0);
+    assertEquals("Mine", ((TextView) row.getChildAt(0)).getText().toString());
+
+    // Delete, with a question that names the favourite and a button that says what it does.
+    row.getChildAt(2).performClick();
+    idle();
+    AlertDialog delete = latest();
+    assertEquals(
+        activity.getString(R.string.favs_delete),
+        delete.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
+    delete.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
     idle();
 
-    activity
-        .menu(activity.menuButton())
-        .getMenu()
-        .performIdentifierAction(MainActivity.MENU_MANAGE_FAVORITES, 0);
-    idle();
-    AlertDialog manage = (AlertDialog) ShadowDialog.getLatestDialog();
-    assertEquals(1, manage.getListView().getAdapter().getCount());
-    assertEquals("RICHTER • C", manage.getListView().getAdapter().getItem(0).toString());
-    Shadows.shadowOf(manage.getListView()).performItemClick(0);
-    idle();
-    AlertDialog what = (AlertDialog) ShadowDialog.getLatestDialog();
-    assertEquals(2, what.getListView().getAdapter().getCount());
-
-    // Delete it, with the confirmation.
-    Shadows.shadowOf(what.getListView()).performItemClick(1);
-    idle();
-    ((AlertDialog) ShadowDialog.getLatestDialog())
-        .getButton(DialogInterface.BUTTON_POSITIVE)
-        .performClick();
-    idle();
     assertEquals(0, graph.favorites().load().size());
-    assertEquals(MainActivity.Page.SETTINGS, activity.page());
+    assertEquals(0, activity.favorites().rows().getChildCount());
+    assertTrue(manage.isShowing());
+    assertEquals(View.VISIBLE, manage.getButton(DialogInterface.BUTTON_NEUTRAL).getVisibility());
+  }
+
+  @Test
+  public void anActivityThatEndsTakesItsDialogsWithIt() {
+    ActivityController<MainActivity> controller = start();
+    AlertDialog manage = controller.get().favorites().manage();
+    idle();
+    assertTrue(manage.isShowing());
+
+    controller.pause().stop().destroy();
+    idle();
+
+    assertFalse(manage.isShowing());
   }
 
   @Test
