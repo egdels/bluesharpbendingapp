@@ -177,7 +177,7 @@ public class MicrophoneDesktop extends AbstractMicrophone {
     }
     MultiPitchChordTracker current = chordTracker.get();
     if (current != null) {
-      // Same engine, new key/tuning: keep the loaded ONNX session.
+      // Same engine, new key/tuning: keep the loaded model.
       current.setHarmonica(harmonica);
       return;
     }

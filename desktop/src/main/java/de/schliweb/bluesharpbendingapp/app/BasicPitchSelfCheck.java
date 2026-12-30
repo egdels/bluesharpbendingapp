@@ -28,10 +28,10 @@ import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchEngine;
 import java.util.List;
 
 /**
- * Packaging self check for the desktop installers: loads ONNX Runtime and the Basic Pitch model
- * from the packaged jar with the packaged (jlink) runtime and analyses a C major chord. Exits with
- * status 1 if Basic Pitch is not available or detects the wrong notes, so a CI build fails when the
- * native libraries or a required JDK module are missing from an installer.
+ * Packaging self check for the desktop installers: loads the native NCNN library and the Basic
+ * Pitch model from the packaged jar with the packaged (jlink) runtime and analyses a C major chord.
+ * Exits with status 1 if Basic Pitch is not available or detects the wrong notes, so a CI build
+ * fails when the native libraries or a required JDK module are missing from an installer.
  *
  * <p>Run by the Gradle task {@code :desktop:verifyPackagedBasicPitch}.
  */
@@ -62,7 +62,7 @@ public final class BasicPitchSelfCheck {
         MultiPitchEngine.createBasicPitch(
             AbstractHarmonica.create(AbstractHarmonica.KEY.C, AbstractHarmonica.TUNE.RICHTER))) {
       if (engine.selectedEngine() != MultiPitchEngine.Engine.BASIC_PITCH) {
-        System.out.println("FAILED: ONNX Runtime or the Basic Pitch model could not be loaded");
+        System.out.println("FAILED: NCNN or the Basic Pitch model could not be loaded");
         System.exit(1);
       }
       int sampleRate = 44100;

@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * End-to-end test of the optional Basic Pitch chord engine on the desktop: frames go through the
- * capture path into the tracker (real ONNX model), and the processing path hands the result to the
+ * capture path into the tracker (real model), and the processing path hands the result to the
  * microphone handler.
  */
 class MicrophoneDesktopChordEngineTest {
@@ -98,7 +98,7 @@ class MicrophoneDesktopChordEngineTest {
     microphone.setChordDetectionEnabled(true);
     microphone.setChordEngine(1, C_RICHTER);
     org.junit.jupiter.api.Assumptions.assumeTrue(
-        tracker() != null, "ONNX Runtime or Basic Pitch model unavailable; skipping");
+        tracker() != null, "NCNN or Basic Pitch model unavailable; skipping");
 
     AtomicReference<ChordDetectionResult> received = new AtomicReference<>();
     microphone.setMicrophoneHandler(
