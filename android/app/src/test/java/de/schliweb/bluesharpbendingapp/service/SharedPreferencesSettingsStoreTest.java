@@ -11,11 +11,11 @@ import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import androidx.test.core.app.ApplicationProvider;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /** Tests that the Android settings store writes what was put in one edit, on flush. */
@@ -28,7 +28,7 @@ public class SharedPreferencesSettingsStoreTest {
 
   @Before
   public void setUp() {
-    Context context = ApplicationProvider.getApplicationContext();
+    Context context = RuntimeEnvironment.getApplication();
     preferences =
         context.getSharedPreferences(
             SharedPreferencesSettingsStore.PREFS_NAME, Context.MODE_PRIVATE);
@@ -68,7 +68,7 @@ public class SharedPreferencesSettingsStoreTest {
     store.flush();
 
     SharedPreferencesSettingsStore other =
-        new SharedPreferencesSettingsStore(ApplicationProvider.getApplicationContext());
+        new SharedPreferencesSettingsStore(RuntimeEnvironment.getApplication());
     assertEquals("A", other.get("key"));
   }
 }

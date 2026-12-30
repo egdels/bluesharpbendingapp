@@ -1,10 +1,27 @@
-package de.schliweb.bluesharpbendingapp.app;
-
 /*
- * MIT License
+ * Copyright (c) 2023 Christian Kierdorf
  *
- * Copyright (c) 2025 Christian Kierdorf
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ * sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
  */
+package de.schliweb.bluesharpbendingapp.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -12,27 +29,24 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
-import android.app.Application;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Looper;
 import android.provider.Settings;
-import androidx.appcompat.app.AlertDialog;
-import androidx.test.core.app.ActivityScenario;
-import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
 
-/**
- * Tests what the app does about a missing microphone permission. Whoever had refused it once used
- * to be shown a dialog that could only be closed, on every start, and was never asked again.
- */
+/** How the app asks for the microphone: at the start, with an explanation after a refusal. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class MicrophonePermissionFlowTest {
@@ -42,9 +56,14 @@ public class MicrophonePermissionFlowTest {
   }
 
   private static void setRationale(boolean show) {
-    Application app = ApplicationProvider.getApplicationContext();
-    Shadows.shadowOf(app.getPackageManager())
+    Shadows.shadowOf(RuntimeEnvironment.getApplication().getPackageManager())
         .setShouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO, show);
+  }
+
+  private static MainActivity start() {
+    MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+    idle();
+    return activity;
   }
 
   private static AlertDialog latestDialog() {
@@ -57,68 +76,59 @@ public class MicrophonePermissionFlowTest {
   @Test
   public void firstStartAsksForThePermission() {
     setRationale(false);
-    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-      scenario.onActivity(
-          activity -> {
-            ShadowActivity.PermissionsRequest request =
-                Shadows.shadowOf(activity).getLastRequestedPermission();
-            assertNotNull("the permission is requested", request);
-            assertEquals(Manifest.permission.RECORD_AUDIO, request.requestedPermissions[0]);
-          });
-    }
+    MainActivity activity = start();
+
+    ShadowActivity.PermissionsRequest request =
+        Shadows.shadowOf(activity).getLastRequestedPermission();
+    assertNotNull("the permission is requested", request);
+    assertEquals(Manifest.permission.RECORD_AUDIO, request.requestedPermissions[0]);
   }
 
   @Test
   public void afterARefusalTheExplanationOffersToAskAgain() {
     setRationale(true);
-    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-      idle();
-      scenario.onActivity(
-          activity ->
-              assertNull(
-                  "not requested before the explanation",
-                  Shadows.shadowOf(activity).getLastRequestedPermission()));
+    MainActivity activity = start();
+    assertNull(
+        "not requested before the explanation",
+        Shadows.shadowOf(activity).getLastRequestedPermission());
 
-      latestDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-      idle();
+    latestDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
 
-      scenario.onActivity(
-          activity -> {
-            ShadowActivity.PermissionsRequest request =
-                Shadows.shadowOf(activity).getLastRequestedPermission();
-            assertNotNull("the button requests the permission", request);
-            assertEquals(Manifest.permission.RECORD_AUDIO, request.requestedPermissions[0]);
-          });
-    }
+    ShadowActivity.PermissionsRequest request =
+        Shadows.shadowOf(activity).getLastRequestedPermission();
+    assertNotNull("the button requests the permission", request);
+    assertEquals(Manifest.permission.RECORD_AUDIO, request.requestedPermissions[0]);
   }
 
   @Test
   public void aBlockedPermissionLeadsToTheSystemSettings() {
     setRationale(false);
-    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-      idle();
-      // The system answers without showing its dialog: refused, and it will not ask again.
-      scenario.onActivity(
-          activity -> {
-            ShadowActivity.PermissionsRequest request =
-                Shadows.shadowOf(activity).getLastRequestedPermission();
-            activity.onRequestPermissionsResult(
-                request.requestCode,
-                request.requestedPermissions,
-                new int[] {android.content.pm.PackageManager.PERMISSION_DENIED});
-          });
-      idle();
+    MainActivity activity = start();
+    // The system answers without showing its dialog: refused, and it will not ask again.
+    ShadowActivity.PermissionsRequest request =
+        Shadows.shadowOf(activity).getLastRequestedPermission();
+    activity.onRequestPermissionsResult(
+        request.requestCode,
+        request.requestedPermissions,
+        new int[] {PackageManager.PERMISSION_DENIED});
+    idle();
 
-      latestDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-      idle();
+    latestDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
 
-      scenario.onActivity(
-          activity -> {
-            Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
-            assertNotNull("the settings are opened", started);
-            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, started.getAction());
-            assertEquals("package:" + activity.getPackageName(), started.getDataString());
-          });
-    }
+    Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
+    assertNotNull("the settings are opened", started);
+    assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, started.getAction());
+    assertEquals("package:" + activity.getPackageName(), started.getDataString());
+  }
+
+  @Test
+  public void withThePermissionNothingIsAsked() {
+    Shadows.shadowOf(RuntimeEnvironment.getApplication())
+        .grantPermissions(Manifest.permission.RECORD_AUDIO);
+    MainActivity activity = start();
+
+    assertNull(Shadows.shadowOf(activity).getLastRequestedPermission());
   }
 }

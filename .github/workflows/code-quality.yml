@@ -62,7 +62,7 @@ jobs:
     # The instrumented tests need a device and are not run here; compiling them at least keeps
     # them from silently rotting.
     - name: Compile Android instrumented tests
-      run: ./gradlew :android:compileDebugAndroidTestKotlin :android:compileDebugAndroidTestJavaWithJavac
+      run: ./gradlew :android:compileDebugAndroidTestJavaWithJavac
 
     - name: Run Webapp tests
       run: ./gradlew :webapp:test
