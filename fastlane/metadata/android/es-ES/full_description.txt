@@ -17,8 +17,7 @@ Detalles técnicos (para desarrolladores):
 • Construido utilizando arquitectura Modelo-Vista-Controlador (MVC)
 • Desarrollado con sistema de compilación Gradle
 • Requiere Android 9 (API 28) o superior
-• Utiliza Dagger para inyección de dependencias
-• Implementa SLF4J para registro
+• La interfaz usa las vistas propias de Android, sin bibliotecas de interfaz ni de soporte
 • Optimizado para privacidad (sin recopilación ni almacenamiento de datos)
 • Parte de un proyecto multiplataforma que incluye versiones de escritorio (macOS, Linux, Windows) y web
 

@@ -17,8 +17,7 @@ Technische Details (für Entwickler):
 • Aufgebaut mit Model-View-Controller (MVC) Architektur
 • Entwickelt mit Gradle-Build-System
 • Erfordert Android 9 (API 28) oder höher
-• Verwendet Dagger für Dependency Injection
-• Implementiert SLF4J für Logging
+• Die Oberfläche besteht aus Androids eigenen Views, ohne UI- oder Support-Bibliotheken
 • Optimiert für Datenschutz (keine Datenerfassung oder -speicherung)
 • Teil eines Multi-Plattform-Projekts, das Desktop-Versionen (macOS, Linux, Windows) und Web-Versionen umfasst
 
