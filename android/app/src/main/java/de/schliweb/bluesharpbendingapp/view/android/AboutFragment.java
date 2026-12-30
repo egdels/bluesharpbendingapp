@@ -168,7 +168,7 @@ public class AboutFragment extends Fragment implements AboutView, FragmentView {
     Arrays.sort(files);
     String[] titles = new String[files.length];
     for (int i = 0; i < files.length; i++) {
-      // "5_ONNXRuntime_LICENSE.txt" -> "ONNXRuntime LICENSE"
+      // "5_NCNN_LICENSE.txt" -> "NCNN LICENSE"
       titles[i] = files[i].replaceFirst("^\\d+_", "").replaceFirst("\\.txt$", "").replace('_', ' ');
     }
     String[] names = files;

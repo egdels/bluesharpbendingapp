@@ -32,6 +32,8 @@ plugins {
 android {
     namespace = 'de.schliweb.bluesharpbendingapp'
     compileSdk = 36
+    // Builds the native NCNN library (ncnn.gradle); pinned, because the library depends on it.
+    ndkVersion = '28.0.13004108'
 
     defaultConfig {
         applicationId "de.schliweb.bluesharpbendingapp"
@@ -84,6 +86,12 @@ android {
     }
     buildFeatures {
         viewBinding = true
+    }
+
+    packagingOptions {
+        // libbluesharp_ncnn.so is stripped once, by ncnn.gradle, so that the packaged library does
+        // not depend on the strip of the machine that packages it.
+        doNotStrip '**/*.so'
     }
 
     testOptions {
@@ -172,10 +180,6 @@ dependencies {
     implementation "com.google.dagger:dagger:${daggerVersion}"
     annotationProcessor "com.google.dagger:dagger-compiler:${daggerVersion}"
     implementation(project(":base"))
-    // ONNX Runtime for the optional Basic Pitch chord engine, built from source by
-    // scripts/build_onnxruntime_android.sh (Java API jar here, native libraries in
-    // src/main/jniLibs). Without it the app builds and falls back to the ChordDetector.
-    implementation fileTree(dir: 'libs', include: ['onnxruntime-*.jar'])
     // SLF4J API and binding to java.util.logging so logs go to Logcat
     implementation "org.slf4j:slf4j-api:${slf4jVersion}"
     implementation "org.slf4j:slf4j-jdk14:${slf4jVersion}"
@@ -204,10 +208,10 @@ dependencies {
 
 android.buildTypes.release.ndk.debugSymbolLevel = 'FULL'
 
-// The licence texts the app has to carry (its own, the Basic Pitch model's, ONNX Runtime's and
-// those of the components linked into the ONNX Runtime libraries) are packaged as assets and shown
-// on the About screen. They are copied from the repository, so the APK does not depend on whether
-// the ONNX Runtime submodule is checked out.
+// The licence texts the app has to carry (its own, the Basic Pitch model's and NCNN's, which
+// includes the notices of the components contained in NCNN) are packaged as assets and shown on
+// the About screen. They are copied from the repository, so the APK does not depend on whether
+// the NCNN submodule is checked out.
 abstract class LicenseAssetsTask extends DefaultTask {
     @Input
     abstract MapProperty<String, String> getNames()
@@ -240,8 +244,7 @@ def licenseAssets = [
         'NOTICE'                                                : '2_LetsBend_NOTICE.txt',
         'third_party_licenses/basic-pitch/LICENSE'              : '3_BasicPitch_LICENSE.txt',
         'third_party_licenses/basic-pitch/NOTICE'               : '4_BasicPitch_NOTICE.txt',
-        'third_party_licenses/onnxruntime/LICENSE'              : '5_ONNXRuntime_LICENSE.txt',
-        'third_party_licenses/onnxruntime/ThirdPartyNotices.txt': '6_ONNXRuntime_ThirdPartyNotices.txt',
+        'third_party_licenses/ncnn/LICENSE.txt'                 : '5_NCNN_LICENSE.txt',
 ]
 
 def prepareLicenseAssets = tasks.register('prepareLicenseAssets', LicenseAssetsTask) {
@@ -321,3 +324,6 @@ tasks.withType(AbstractArchiveTask) {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
+
+// The native NCNN library for the Basic Pitch chord engine, built from source for every ABI.
+apply from: 'ncnn.gradle'

@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config;
 
 /**
  * Tests that the app carries the licence texts it has to pass on: its own, the Basic Pitch model's,
- * ONNX Runtime's and those of the components linked into the ONNX Runtime libraries.
+ * and NCNN's, which includes the notices of the components contained in NCNN.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -40,17 +40,16 @@ public class LicenseAssetsTest {
             "2_LetsBend_NOTICE.txt",
             "3_BasicPitch_LICENSE.txt",
             "4_BasicPitch_NOTICE.txt",
-            "5_ONNXRuntime_LICENSE.txt",
-            "6_ONNXRuntime_ThirdPartyNotices.txt"),
+            "5_NCNN_LICENSE.txt"),
         files.stream().sorted().toList());
   }
 
   @Test
   public void theTextsAreTheExpectedOnes() throws IOException {
-    assertTrue(read("5_ONNXRuntime_LICENSE.txt").contains("Microsoft Corporation"));
+    assertTrue(read("5_NCNN_LICENSE.txt").contains("BSD 3-Clause License"));
+    assertTrue(read("5_NCNN_LICENSE.txt").contains("Tencent"));
     assertTrue(read("3_BasicPitch_LICENSE.txt").contains("Apache License"));
     assertTrue(read("2_LetsBend_NOTICE.txt").contains("built from source"));
-    assertTrue(read("6_ONNXRuntime_ThirdPartyNotices.txt").length() > 10_000);
   }
 
   private static String read(String file) throws IOException {

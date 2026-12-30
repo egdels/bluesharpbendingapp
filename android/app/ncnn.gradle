@@ -1,0 +1,180 @@
+/*
+ * Builds libbluesharp_ncnn.so - the NCNN inference library from the pinned git submodule
+ * (external/ncnn), reduced to the layers the Basic Pitch model uses, plus the JNI bridge in
+ * native/ncnn-bridge - for every ABI, and installs it under src/main/jniLibs/<abi>/ (not in git).
+ *
+ * Reproducibility notes:
+ *  - NCNN is pinned via git submodule commit, not a branch.
+ *  - Sources are compiled from a fixed directory under the system's temp folder and paths are
+ *    mapped away, so the result does not depend on where the repository lies.
+ *  - No build id, no timestamp; the library is stripped here, once, with the NDK's own strip
+ *    (Gradle's packaging strips nothing, see doNotStrip in build.gradle).
+ *  - One fixed generator (Unix Makefiles), so that the order in which objects reach the linker
+ *    does not depend on whether the build machine has ninja.
+ *  - The result does depend on the NDK and on the cmake version: the NDK is the one build.gradle
+ *    pins, cmake has to be ncnnCmakeVersion (Android SDK package "cmake;<version>"). Another
+ *    cmake gives a library that works the same but is not byte-identical, so the build refuses
+ *    it; -PncnnAnyCmake allows it for a build that need not match a release.
+ *  - Builds running at the same time (two checkouts) wait for each other: they share the fixed
+ *    directory.
+ */
+
+def ncnnSdkDir = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+if (!ncnnSdkDir) {
+    def localProps = new File(rootDir, 'local.properties')
+    if (localProps.exists()) {
+        def props = new Properties()
+        localProps.withInputStream { props.load(it) }
+        ncnnSdkDir = props.getProperty('sdk.dir')
+    }
+}
+// Null without an Android SDK; nothing reads these unless a buildNcnn_* task really runs.
+def ncnnNdkDir = ncnnSdkDir ? new File(ncnnSdkDir, "ndk/${android.ndkVersion}") : null
+
+def ncnnCmakeVersion = '3.31.6'
+def ncnnSrcDir = rootProject.file('external/ncnn')
+def ncnnBridgeDir = rootProject.file('native/ncnn-bridge')
+def ncnnJniLibsDir = file('src/main/jniLibs')
+def ncnnLibName = 'libbluesharp_ncnn.so'
+// Matches the app's minSdk.
+def ncnnApiLevel = 28
+def ncnnWorkRoot = new File(System.getProperty('java.io.tmpdir'), 'bluesharp-ncnn')
+
+def ncnnRun = { List<String> cmd, File workDir, Map<String, String> env ->
+    def pb = new ProcessBuilder(cmd.collect { it.toString() })
+    pb.directory(workDir)
+    env.each { k, v -> pb.environment().put(k.toString(), v.toString()) }
+    pb.redirectErrorStream(true)
+    Process proc = pb.start()
+    def lines = []
+    proc.inputStream.eachLine { lines << it }
+    int exitCode = proc.waitFor()
+    if (exitCode != 0) {
+        lines.takeRight(60).each { logger.error(it) }
+        throw new GradleException("Command failed (${exitCode}): ${cmd.join(' ')}")
+    }
+    return lines
+}
+
+// cmake: -PncnnCmake=<path>, else the Android SDK's pinned version, else the one on the PATH.
+def findCmake = {
+    def given = project.findProperty('ncnnCmake')
+    if (given) {
+        return given.toString()
+    }
+    if (ncnnSdkDir) {
+        def pinned = new File(ncnnSdkDir, "cmake/${ncnnCmakeVersion}/bin/cmake")
+        if (pinned.exists()) {
+            return pinned.absolutePath
+        }
+    }
+    return 'cmake'
+}
+
+def ncnnTasks = []
+['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'].each { abi ->
+    def outFile = new File(ncnnJniLibsDir, "${abi}/${ncnnLibName}")
+    def t = tasks.register("buildNcnn_${abi.replace('-', '_')}") {
+        inputs.dir(new File(ncnnSrcDir, 'src'))
+        inputs.dir(new File(ncnnSrcDir, 'cmake'))
+        inputs.file(new File(ncnnSrcDir, 'CMakeLists.txt'))
+        inputs.dir(ncnnBridgeDir)
+        inputs.property('ndkVersion', android.ndkVersion)
+        inputs.property('apiLevel', ncnnApiLevel)
+        // A library built with another cmake is built again once the pinned one is asked for.
+        inputs.property('cmakeVersion', ncnnCmakeVersion)
+        inputs.property('anyCmake', project.hasProperty('ncnnAnyCmake'))
+        outputs.file(outFile)
+
+        doLast {
+            if (ncnnNdkDir == null || !ncnnNdkDir.isDirectory()) {
+                throw new GradleException("NDK ${android.ndkVersion} not found; NCNN cannot be built")
+            }
+            if (!new File(ncnnSrcDir, 'CMakeLists.txt').exists()) {
+                throw new GradleException(
+                        "${ncnnSrcDir} is empty. Run: git submodule update --init --depth 1 external/ncnn")
+            }
+            def cmake = findCmake()
+            def env = ['SOURCE_DATE_EPOCH': '1700000000', 'TZ': 'UTC', 'LC_ALL': 'C']
+            def version = ncnnRun([cmake, '--version'], rootDir, env)[0].replace('cmake version ', '')
+            // The Android SDK's cmake reports its version with a build suffix ("3.31.6-g38307f9").
+            if (version.split('-')[0] != ncnnCmakeVersion) {
+                def message = "NCNN: cmake is ${version}, releases are built with ${ncnnCmakeVersion} - "
+                if (!project.hasProperty('ncnnAnyCmake')) {
+                    throw new GradleException(message + "the library would differ from a release "
+                            + "build. Install the Android SDK package \"cmake;${ncnnCmakeVersion}\", "
+                            + "name it with -PncnnCmake=<path>, or pass -PncnnAnyCmake for a build "
+                            + "that need not match a release.")
+                }
+                logger.warn(message + "the library will differ from a release build.")
+            }
+
+            // One build at a time in the fixed directory, also across checkouts.
+            ncnnWorkRoot.mkdirs()
+            def lockFile = new RandomAccessFile(new File(ncnnWorkRoot, "lock-${abi}"), 'rw')
+            def lock = lockFile.channel.lock()
+            try {
+
+            // Only what the build reads, at a fixed place; no .git, so NCNN cannot pick up a
+            // version from the checkout state.
+            def srcRoot = new File(ncnnWorkRoot, "src-${abi}")
+            def buildDir = new File(ncnnWorkRoot, "build-${abi}")
+            [srcRoot, buildDir].each { it.deleteDir() }
+            ['CMakeLists.txt', 'cmake', 'src'].each { entry ->
+                project.copy {
+                    from new File(ncnnSrcDir, entry)
+                    into(entry == 'CMakeLists.txt' ? new File(srcRoot, 'ncnn') : new File(srcRoot, "ncnn/${entry}"))
+                }
+            }
+            project.copy {
+                from ncnnBridgeDir
+                into new File(srcRoot, 'bridge')
+            }
+            buildDir.mkdirs()
+
+            def flags = "-g0 -ffile-prefix-map=${srcRoot}=. -ffile-prefix-map=${buildDir}=. " +
+                    "-ffile-prefix-map=${ncnnNdkDir}=ndk"
+            ncnnRun([cmake, '-S', new File(srcRoot, 'bridge').absolutePath, '-B', buildDir.absolutePath,
+                     '-G', 'Unix Makefiles',
+                     "-DCMAKE_TOOLCHAIN_FILE=${ncnnNdkDir}/build/cmake/android.toolchain.cmake",
+                     "-DANDROID_ABI=${abi}",
+                     "-DANDROID_PLATFORM=android-${ncnnApiLevel}",
+                     '-DANDROID_STL=c++_static',
+                     '-DCMAKE_BUILD_TYPE=Release',
+                     "-DCMAKE_C_FLAGS=${flags}",
+                     "-DCMAKE_CXX_FLAGS=${flags}",
+                     "-DNCNN_SOURCE_DIR=${new File(srcRoot, 'ncnn').absolutePath}"], buildDir, env)
+            ncnnRun([cmake, '--build', buildDir.absolutePath, '--target', 'bluesharp_ncnn',
+                     '--parallel', '4'], buildDir, env)
+
+            def strip = fileTree(new File(ncnnNdkDir, 'toolchains/llvm/prebuilt')) {
+                include '*/bin/llvm-strip'
+            }.singleFile
+            outFile.parentFile.mkdirs()
+            ncnnRun([strip.absolutePath, '--strip-all', '--remove-section=.comment',
+                     '--remove-section=.note.gnu.build-id', '-o', outFile.absolutePath,
+                     new File(buildDir, ncnnLibName).absolutePath], buildDir, env)
+            [srcRoot, buildDir].each { it.deleteDir() }
+            } finally {
+                lock.release()
+                lockFile.close()
+            }
+        }
+    }
+    ncnnTasks << t
+}
+
+// One ABI after the other: each build already uses several cores.
+(1..<ncnnTasks.size()).each { int i ->
+    def current = ncnnTasks[i]
+    def previous = ncnnTasks[i - 1]
+    current.configure { mustRunAfter previous }
+}
+
+tasks.register('buildNcnnAll') {
+    dependsOn ncnnTasks
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach {
+    dependsOn 'buildNcnnAll'
+}

@@ -4,32 +4,26 @@ Licensed under the MIT License, see LICENSE.
 
 This product includes third-party components:
 
-Basic Pitch model (base/src/main/resources/basic_pitch/nmp.ort)
+Basic Pitch model (base/src/main/resources/basic_pitch/nmp.ncnn.param,
+nmp.ncnn.bin)
   Copyright 2022 Spotify AB
   Licensed under the Apache License, Version 2.0.
   Source: https://github.com/spotify/basic-pitch, version 0.4.0,
   file basic_pitch/saved_models/icassp_2022/nmp.onnx.
-  Modified: converted to ONNX Runtime (ORT) format with basic graph
-  optimizations (scripts/onnxruntime/convert_basic_pitch_model.py); the
-  model's outputs are unchanged.
+  Modified: converted to the NCNN format (tools/basic-pitch/export_ncnn.py).
+  The network is rebuilt with the weights of that file; constant factors
+  are folded into the weights, and the division by the level range adds a
+  tiny constant instead of testing for zero. The results agree with the
+  original within rounding (see docs/ncnn.md).
   License and NOTICE: third_party_licenses/basic-pitch/
 
-ONNX Runtime (desktop version, com.microsoft.onnxruntime:onnxruntime 1.23.0)
-  Copyright (c) Microsoft Corporation
-  Licensed under the MIT License.
-  Source: https://github.com/microsoft/onnxruntime
-  License: third_party_licenses/onnxruntime/LICENSE
-
-ONNX Runtime (Android version, built from source: git submodule
-external/onnxruntime at v1.31.1, reduced build by
-scripts/build_onnxruntime_android.sh)
-  Copyright (c) Microsoft Corporation
-  Licensed under the MIT License.
-  Source: https://github.com/microsoft/onnxruntime
-  License: third_party_licenses/onnxruntime/LICENSE
-  The native libraries contain third-party components of ONNX Runtime;
-  their notices: third_party_licenses/onnxruntime/ThirdPartyNotices.txt
-  (copy of ThirdPartyNotices.txt of that ONNX Runtime version).
+NCNN (built from source: git submodule external/ncnn at tag 20261020,
+reduced build, see docs/ncnn.md)
+  Copyright (C) 2017 Tencent. All rights reserved.
+  Licensed under the BSD 3-Clause License.
+  Source: https://github.com/Tencent/ncnn
+  License: third_party_licenses/ncnn/LICENSE.txt, which also holds the
+  notices of the third-party components contained in NCNN.
 
 The Android app carries these texts in its assets (licenses/) and shows
 them under About > Open-source licenses.

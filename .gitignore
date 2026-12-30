@@ -11,9 +11,8 @@ scancode_result.json
 scancode_run.log
 scancode.json
 ort-out/
-# ONNX Runtime for Android, built by scripts/build_onnxruntime_android.sh
+# The NCNN library for Android, built by android/app/ncnn.gradle
 android/app/src/main/jniLibs/
-android/app/libs/onnxruntime-*.jar
 
 # Signing keys must never be committed (CI writes the release key to android/keystore.jks)
 *.jks

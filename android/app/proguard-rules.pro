@@ -55,8 +55,7 @@
 -keep class org.json.** { *; }
 -dontwarn org.json.**
 
-# ONNX Runtime (optional Basic Pitch chord engine, built from source into libs/ and jniLibs/).
-# Its native code looks up Java classes, fields and methods by name, so keep them unobfuscated.
-# When the runtime has not been built, the references from :base are unresolved: don't warn.
--keep class ai.onnxruntime.** { *; }
--dontwarn ai.onnxruntime.**
+# NCNN (Basic Pitch chord engine): the native library finds these methods by their names.
+-keep class de.schliweb.bluesharpbendingapp.utils.ncnn.NcnnNet {
+    native <methods>;
+}

@@ -26,6 +26,7 @@ package de.schliweb.bluesharpbendingapp.model
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchEngine
+import android.util.Log
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,8 +35,8 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Runs the Basic Pitch model with the source-built, reduced ONNX Runtime on a device or emulator.
- * Requires scripts/build_onnxruntime_android.sh to have been run for the device's ABI.
+ * Runs the Basic Pitch model with the source-built, reduced NCNN library on a device or emulator
+ * (android/app/ncnn.gradle builds it for every ABI).
  */
 @RunWith(AndroidJUnit4::class)
 class BasicPitchOnDeviceTest {
@@ -45,20 +46,67 @@ class BasicPitchOnDeviceTest {
         val harp = AbstractHarmonica.create(AbstractHarmonica.KEY.C, AbstractHarmonica.TUNE.RICHTER)
         MultiPitchEngine.createBasicPitch(harp).use { engine ->
             assertEquals(
-                "ONNX Runtime or the model could not be loaded",
+                "NCNN or the model could not be loaded",
                 MultiPitchEngine.Engine.BASIC_PITCH,
                 engine.selectedEngine(),
             )
             val sampleRate = 44100
-            val freqs = doubleArrayOf(261.63, 329.63, 392.00)
-            val audio = DoubleArray(sampleRate) { i ->
-                val t = i.toDouble() / sampleRate
-                freqs.sumOf { f -> (1..6).sumOf { k -> sin(2 * PI * f * k * t) / k } } / 8
-            }
-            val result = engine.process(audio, sampleRate.toDouble(), 0.0)
+            val result = engine.process(chord(sampleRate), sampleRate.toDouble(), 0.0)
             val labels = result.mapping().labels()
             assertTrue("expected 1B, 2B, 3B in $labels", labels.containsAll(listOf("1B", "2B", "3B")))
             assertEquals(MultiPitchEngine.Engine.BASIC_PITCH, result.engineUsed())
+        }
+    }
+
+    /**
+     * The network is used from threads that end, as the app does when the microphone is restarted.
+     * The OpenMP runtime of the NDK aborts the process when a library that uses it is called again
+     * after the last thread that called it has ended, so NcnnNet keeps one thread for all calls.
+     */
+    @Test
+    fun basicPitchSurvivesThreadsThatEnd() {
+        val harp = AbstractHarmonica.create(AbstractHarmonica.KEY.C, AbstractHarmonica.TUNE.RICHTER)
+        val audio = chord(44100)
+        MultiPitchEngine.createBasicPitch(harp).use { engine ->
+            assertEquals(MultiPitchEngine.Engine.BASIC_PITCH, engine.selectedEngine())
+            repeat(3) {
+                var labels: List<String> = emptyList()
+                val thread = Thread { labels = engine.process(audio, 44100.0, 0.0).mapping().labels() }
+                thread.start()
+                thread.join()
+                Thread.sleep(300)
+                assertTrue("expected 1B, 2B, 3B in $labels", labels.containsAll(listOf("1B", "2B", "3B")))
+            }
+        }
+    }
+
+    /** Logs how long one analysis of a 2 s window takes on this device (tag BasicPitchOnDevice). */
+    @Test
+    fun logsTheInferenceTime() {
+        val harp = AbstractHarmonica.create(AbstractHarmonica.KEY.C, AbstractHarmonica.TUNE.RICHTER)
+        val audio = chord(2 * 44100)
+        MultiPitchEngine.createBasicPitch(harp).use { engine ->
+            assertEquals(MultiPitchEngine.Engine.BASIC_PITCH, engine.selectedEngine())
+            repeat(3) { engine.process(audio, 44100.0, 0.0) }
+            val millis = List(15) {
+                val start = System.nanoTime()
+                engine.process(audio, 44100.0, 0.0)
+                (System.nanoTime() - start) / 1e6
+            }.sorted()
+            Log.i(
+                "BasicPitchOnDevice",
+                "2 s window: median %.1f ms, min %.1f ms, max %.1f ms".format(
+                    millis[millis.size / 2], millis.first(), millis.last()),
+            )
+            assertTrue(millis[millis.size / 2] > 0)
+        }
+    }
+
+    private fun chord(samples: Int): DoubleArray {
+        val freqs = doubleArrayOf(261.63, 329.63, 392.00)
+        return DoubleArray(samples) { i ->
+            val t = i.toDouble() / 44100
+            freqs.sumOf { f -> (1..6).sumOf { k -> sin(2 * PI * f * k * t) / k } } / 8
         }
     }
 }

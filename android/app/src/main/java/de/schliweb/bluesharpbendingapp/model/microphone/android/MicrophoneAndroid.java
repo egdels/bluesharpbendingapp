@@ -418,8 +418,8 @@ public class MicrophoneAndroid extends AbstractMicrophone {
 
   /**
    * Selects the chord engine. Basic Pitch is loaded in the background and only while chords are
-   * shown: loading reads the model and creates the ONNX session, which used to happen on the main
-   * thread during app start, and also when the chord display was off.
+   * shown: loading reads the model and creates the network, which used to happen on the main thread
+   * during app start, and also when the chord display was off.
    */
   @Override
   public void setChordEngine(int engineIndex, @NonNull Harmonica harmonica) {
@@ -444,7 +444,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
       }
       MultiPitchChordTracker current = chordTracker.get();
       if (current != null) {
-        // Same engine, new key/tuning: keep the loaded ONNX session.
+        // Same engine, new key/tuning: keep the loaded model.
         current.setHarmonica(harmonica);
         return;
       }
