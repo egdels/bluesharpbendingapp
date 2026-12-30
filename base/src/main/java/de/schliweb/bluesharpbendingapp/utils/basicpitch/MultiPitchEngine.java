@@ -45,7 +45,7 @@ import java.util.List;
  * directly; the harmonica-specific interpretation stays in the deterministic mapper. Errors in the
  * selected detector never propagate: the engine transparently falls back to the established {@code
  * ChordDetector}. The class is detector-agnostic and therefore unit-testable without an audio model
- * (inject a fake {@link MultiPitchDetector}); the heavy ONNX model is created once via {@link
+ * (inject a fake {@link MultiPitchDetector}); the model is loaded once via {@link
  * #createBasicPitch(Harmonica)} and reused across frames, so the model is never initialised per
  * audio frame. {@link #process(double[], double, double)} is intended to run on a worker thread so
  * UI rendering is not blocked by inference.
@@ -56,7 +56,7 @@ public final class MultiPitchEngine implements AutoCloseable {
   public enum Engine {
     /** The existing FFT/HPS/NMF {@code ChordDetector} (default). */
     CHORD_DETECTOR,
-    /** The experimental ML-based Basic Pitch (ONNX) engine. */
+    /** The experimental ML-based Basic Pitch engine. */
     BASIC_PITCH
   }
 
@@ -129,11 +129,10 @@ public final class MultiPitchEngine implements AutoCloseable {
   }
 
   /**
-   * Creates a Basic-Pitch engine using the bundled {@code nmp.ort} model, falling back to the
-   * {@code ChordDetector} engine if the model (or the ONNX runtime native) is unavailable. The
-   * model is loaded once and reused for the lifetime of the returned engine, so inference never
-   * re-initialises the model per frame. Any error while loading Basic Pitch is logged and never
-   * crashes the caller.
+   * Creates a Basic-Pitch engine using the bundled model, falling back to the {@code ChordDetector}
+   * engine if the model (or the native NCNN library) is unavailable. The model is loaded once and
+   * reused for the lifetime of the returned engine, so inference never re-initialises the model per
+   * frame. Any error while loading Basic Pitch is logged and never crashes the caller.
    *
    * @param harmonica the currently selected harmonica (key + tuning)
    * @return a Basic-Pitch engine, or a {@code ChordDetector} engine if Basic Pitch is unavailable
@@ -141,12 +140,12 @@ public final class MultiPitchEngine implements AutoCloseable {
   public static MultiPitchEngine createBasicPitch(Harmonica harmonica) {
     LoggingContext.setComponent("MultiPitchEngine");
     try {
-      OnnxBasicPitchModelRunner runner = OnnxBasicPitchModelRunner.fromBundledModel();
+      NcnnBasicPitchModelRunner runner = NcnnBasicPitchModelRunner.fromBundledModel();
       MultiPitchDetector provider = new BasicPitchProvider(runner);
-      LoggingUtils.logDebug("Basic Pitch engine initialised (bundled nmp.ort)");
+      LoggingUtils.logDebug("Basic Pitch engine initialised (bundled model, NCNN)");
       return new MultiPitchEngine(Engine.BASIC_PITCH, provider, harmonica, false);
     } catch (Throwable t) {
-      // Includes OrtException, IOException and (Native)LinkageError if the ONNX runtime is missing.
+      // Includes IOException and UnsatisfiedLinkError if the native NCNN library is missing.
       LoggingUtils.logWarning(
           "Basic Pitch unavailable, falling back to ChordDetector: " + t.getMessage());
       return new MultiPitchEngine(Engine.CHORD_DETECTOR, null, harmonica, false);
@@ -270,7 +269,7 @@ public final class MultiPitchEngine implements AutoCloseable {
           String.format(
               "engine=%s backend=%s inference=%.1fms rawEvents=%d kept=%d filtered=%d channels=%s technique=%s",
               selectedEngine,
-              used == Engine.BASIC_PITCH ? "ONNX" : "FFT",
+              used == Engine.BASIC_PITCH ? "NCNN" : "FFT",
               inferenceMillis,
               rawEvents.size(),
               filtered.kept().size(),
@@ -291,9 +290,9 @@ public final class MultiPitchEngine implements AutoCloseable {
   }
 
   /**
-   * Releases the native resources of the primary detector (the ONNX Runtime session of Basic
-   * Pitch). Must be called when the engine is replaced or no longer used; otherwise every
-   * re-creation leaks a native session. Safe to call more than once.
+   * Releases the native resources of the primary detector (the loaded network of Basic Pitch). Must
+   * be called when the engine is replaced or no longer used; otherwise every re-creation leaks a
+   * native session. Safe to call more than once.
    */
   @Override
   public void close() {

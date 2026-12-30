@@ -14,13 +14,13 @@ die mundharmonikaspezifische Interpretation (Kanäle, Bends, Oktaven, Splits) bl
 |---|---|---|
 | `MultiPitchDetector` | gemeinsame Schnittstelle (neben `ChordDetector`) für die Multi-Pitch-Stufe | – |
 | `NoteEvent` | Multi-Pitch-Ereignis (`start`, `end`, `midi`, `amplitude`) | `note_events` |
-| `BasicPitchModelRunner` | plattformspezifische Modell-Inferenz (ONNX/CoreML/TF.js) | Backend-Wahl |
+| `BasicPitchModelRunner` | plattformspezifische Modell-Inferenz (NCNN auf Desktop und Android) | Backend-Wahl |
 | `BasicPitchOutput` | rohe Modell-Tensoren `note`/`onset`/`contour` | `model_output` |
 | `BasicPitchProvider` | Adapter Tensoren → `NoteEvent`s (als `MultiPitchDetector`) | `evaluate_basic_pitch.predict()` |
 | `HarpTone` / `HarpPitchMapper` / `MappingConfig` / `ActiveChannel` / `MappingResult` | Mapping Noten → Harp-Kanäle (key-aware), Plausibilität | `harp_mapping.py` |
 | `MultiPitchPostprocessor` / `MultiPitchPostprocessConfig` | Artefaktfilter + zeitliche Glättung | `postprocess.py` |
 | `AudioResampler` | Vorverarbeitung auf 22050 Hz Mono (lineare Interpolation, Stereo→Mono) für jeden `BasicPitchModelRunner` | Resampling in `evaluate_basic_pitch.py` |
-| `OnnxBasicPitchModelRunner` | Desktop/JVM-`BasicPitchModelRunner` via ONNX Runtime (`nmp.ort`); reproduziert Fensterung/Unwrapping der Referenz-Inferenz | `basic_pitch.inference.run_inference` |
+| `NcnnBasicPitchModelRunner` | `BasicPitchModelRunner` für Desktop und Android über NCNN (`nmp.ncnn.param`/`.bin`, Paket `utils.ncnn`); reproduziert Fensterung/Unwrapping der Referenz-Inferenz | `basic_pitch.inference.run_inference` |
 | `ChordDetectorMultiPitchAdapter` | exponiert den bestehenden `ChordDetector` als `MultiPitchDetector` | – |
 | `BaselineComparison` | engine-neutraler A/B-Mess-/Scoring-Harness (Tonklassen & Harp-Kanäle: TP/FP/FN, Precision/Recall/F1, Inferenzzeit) | Precision/Recall der pytest-Suiten |
 
@@ -35,33 +35,32 @@ die mundharmonikaspezifische Interpretation (Kanäle, Bends, Oktaven, Splits) bl
 - ✅ `AudioResampler`: deterministisches Resampling auf 22050 Hz Mono (das von jedem
   `BasicPitchModelRunner` benötigte Eingabeformat) inkl. Stereo→Mono-Downmix, durch
   `AudioResamplerTest` abgesichert (Länge, Frequenzerhalt, Edge-Cases).
-- ✅ `OnnxBasicPitchModelRunner`: konkreter Desktop/JVM-Runner über **ONNX Runtime**
-  (`com.microsoft.onnxruntime:onnxruntime:1.23.0`; in `base` `compileOnly`+`testImplementation`,
-  im `desktop`-Modul `implementation`). Input `serving_default_input_2:0` (`[n,43844,1]` float),
-  Outputs note=`StatefulPartitionedCall:1`, onset=`:2`, contour=`:0`; die Fensterung (Front-Pad
-  3840, Fenster 43844 / Hop 36164) und das Unwrapping (15 Overlap-Frames/Seite verwerfen, Trim auf
+- ✅ `NcnnBasicPitchModelRunner`: Runner für Desktop **und** Android über **NCNN**
+  (`utils.ncnn.NcnnNet`, native Bibliothek `bluesharp_ncnn`, aus dem Submodul `external/ncnn`
+  gebaut; siehe `docs/ncnn.md`). Eingabe `in0` (`[1,1,43844]` float, 22050 Hz), Ausgaben
+  `out0` = onset, `out1` = note, `out2` = contour; die Fensterung (Front-Pad 3840, Fenster 43844 /
+  Hop 36164) und das Unwrapping (15 Overlap-Frames/Seite verwerfen, Trim auf
   `floor(len*86/22050)`) bilden `basic_pitch.inference.run_inference` exakt nach.
-  `OnnxBasicPitchModelRunnerTest` prüft Fenster-Konstanten und (sofern `nmp.ort` lokal vorhanden,
-  z. B. im `venv`) einen echten C-Dur-Lauf End-to-End über `BasicPitchProvider`.
-- ✅ **Plattform-Hinweis (gelöst):** Bewusst auf `onnxruntime:1.23.0` festgelegt, die neueste
-  Version, deren Artefakt Natives für **Linux, Windows und macOS** bündelt (`linux-aarch64`,
-  `linux-x64`, `win-x64`, `osx-aarch64`, `osx-x64`). `1.24.1` enthielt nur Linux/Windows-Natives
-  und scheiterte auf macOS mit `UnsatisfiedLinkError`; ab `1.25.0` fehlt `osx-x64` (Intel-Mac,
-  für den die CI einen eigenen Installer baut). Mit `1.23.0` läuft der echte Inferenztest
-  auch auf Apple Silicon real durch. Der defensive Skip im Test bleibt nur als Fallback für
-  nicht abgedeckte Plattformen/Architekturen erhalten.
-- ✅ **A/B-Lauf mit dem echten Modell:** `BaselineComparisonTest.abComparisonWithRealOnnxModel`
-  treibt denselben `BaselineComparison`-Harness mit dem **realen** `OnnxBasicPitchModelRunner`
+  `NcnnBasicPitchModelRunnerTest` prüft Fenster-Konstanten, echte Läufe (C-Dur-Akkord, Einzelton
+  bei 22050/44100/48000 Hz, Stille), Unabhängigkeit von der Thread-Zahl und die Nutzung aus
+  Threads, die enden.
+- ✅ **Umstieg von ONNX Runtime auf NCNN (Dezember 2026):** Das Modell wurde dafür in PyTorch
+  mit den Gewichten des Originals neu aufgebaut und mit pnnx konvertiert
+  (`tools/basic-pitch/export_ncnn.py`, Ergebnis bitgenau reproduzierbar). Abweichung zum
+  Original höchstens 1,2e-3 auf Werten zwischen 0 und 1; im Phase-0-Benchmark
+  (`:base:pitchBenchmark`) sind alle Basic-Pitch-Zeilen identisch. Es gibt keine
+  plattformabhängige Maven-Abhängigkeit mehr; die native Bibliothek wird für jede Plattform aus
+  denselben Quellen gebaut.
+- ✅ **A/B-Lauf mit dem echten Modell:** `BaselineComparisonTest.abComparisonWithRealModel`
+  treibt denselben `BaselineComparison`-Harness mit dem **realen** `NcnnBasicPitchModelRunner`
   (statt Test-Double) gegen den `ChordDetector` auf identischem C-Dur-Audio; das echte Modell
-  erkennt die Tonklassen `{C, E, G}` (F1 ≥ 0.9). Der Test läuft real, sofern `nmp.ort` lokal
-  vorhanden ist (z. B. im `venv`), sonst wird er übersprungen (Modell nicht im Repo committet).
-- ✅ **Modell-Bundling:** Das Modell `nmp.ort` (~225 KB) wird als Classpath-Ressource im
-  `base`-Modul unter `base/src/main/resources/basic_pitch/nmp.ort` mitgeliefert (Konstante
-  `OnnxBasicPitchModelRunner.BUNDLED_MODEL_RESOURCE = "/basic_pitch/nmp.ort"`). Geladen wird es
-  über `OnnxBasicPitchModelRunner.fromBundledModel()` (Verfügbarkeit via `isBundledModelAvailable()`);
-  das Desktop-Modul erhält die Ressource transitiv über `base`. `OnnxBasicPitchModelRunnerTest`
-  prüft Vorhandensein (`bundledModelResourceIsAvailable`) und einen echten C-Dur-Lauf aus der
-  gebündelten Ressource (`detectsCMajorChordFromBundledModel`).
+  erkennt die Tonklassen `{C, E, G}` (F1 ≥ 0.9).
+- ✅ **Modell-Bundling:** Das Modell (`nmp.ncnn.param` ~10 KB, `nmp.ncnn.bin` ~710 KB) wird als
+  Classpath-Ressource im `base`-Modul unter `base/src/main/resources/basic_pitch/` mitgeliefert
+  (Konstante `NcnnBasicPitchModelRunner.BUNDLED_MODEL_RESOURCE = "/basic_pitch/nmp"`). Geladen
+  wird es über `NcnnBasicPitchModelRunner.fromBundledModel()` (Verfügbarkeit via
+  `isBundledModelAvailable()`); Desktop- und Android-Modul erhalten die Ressource transitiv über
+  `base`.
 - ✅ **Größerer A/B-Messlauf:** `BaselineReportTest` vergleicht beide Engines auf einem
   erweiterten Ground-Truth-Set (5 synthetische Fälle + reale `unbenannt2/3/4.wav`) unter
   identischer Fensterung (2 s/1 s) und identischem Filter (MIDI 48..96) und gibt eine
@@ -69,7 +68,7 @@ die mundharmonikaspezifische Interpretation (Kanäle, Bends, Oktaven, Splits) bl
   der groben Tonklassen-Union höhere Precision beim `ChordDetector` (mittlerer F1 0.94 vs. 0.85),
   beide echtzeitfähig. Vollständige Tabelle + Interpretation: `docs/Phase0_AB_Baseline_Ergebnisse.md`.
   **Go-Entscheidung: Hybrid/optional**, Default `ChordDetector`. Damit ist **Phase 0 abgeschlossen.**
-- ⬜ Offen: Android-Runner (`onnxruntime-android`) folgt später.
+- ✅ Android nutzt denselben Runner; die Bibliothek baut `android/app/ncnn.gradle` für alle vier ABIs.
 
 ### Phase-0-Befund (synthetischer C-Dur-Akkord)
 

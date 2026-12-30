@@ -205,7 +205,8 @@ class MultiPitchEngineTest {
 
   @Test
   void basicPitchProviderInitialisationNeverCrashes() {
-    // Either Basic Pitch loads (bundled model + ONNX native present) or it falls back gracefully.
+    // Either Basic Pitch loads (bundled model + native NCNN library present) or it falls back
+    // gracefully.
     MultiPitchEngine engine =
         MultiPitchEngine.createBasicPitch(AbstractHarmonica.create(KEY.C, TUNE.RICHTER));
     assertNotNull(engine);

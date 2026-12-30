@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Roadmap Phase-0 deliverable: a <em>larger</em> A/B baseline measurement of the existing {@code
  * ChordDetector} ({@link ChordDetectorMultiPitchAdapter}) versus the Basic Pitch frontend ({@link
- * BasicPitchProvider} backed by the real {@link OnnxBasicPitchModelRunner}) on a ground-truth set
+ * BasicPitchProvider} backed by the real {@link NcnnBasicPitchModelRunner}) on a ground-truth set
  * consisting of synthetic cases plus the real recordings {@code unbenannt2/3/4.wav}.
  *
  * <p>The test is primarily a <b>report generator</b>: it prints a Markdown table of
@@ -55,8 +55,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Both engines are evaluated through an identical windowed harness (2&nbsp;s windows, 1&nbsp;s
  * hop) and an identical fair pre-filter (keep MIDI&nbsp;48..96, i.e. C3..C7) so neither engine is
- * advantaged. The real recordings and the Basic Pitch ONNX model are loaded only when locally
- * available; otherwise those rows are skipped.
+ * advantaged. The real recordings and the Basic Pitch model are loaded only when locally available;
+ * otherwise those rows are skipped.
  */
 class BaselineReportTest {
 
@@ -79,10 +79,6 @@ class BaselineReportTest {
   private static final double B4 = 493.88;
   private static final double D5 = 587.33;
   private static final double F5 = 698.46;
-
-  /** Default location of the Basic Pitch ONNX model inside the project's Python venv. */
-  private static final Path VENV_MODEL =
-      Paths.get("venv/lib/python3.11/site-packages/basic_pitch/saved_models/icassp_2022/nmp.onnx");
 
   @BeforeEach
   void setUp() {
@@ -168,7 +164,7 @@ class BaselineReportTest {
 
     // ---- the two engines -----------------------------------------------------------------
     MultiPitchDetector chordEngine = new ChordDetectorMultiPitchAdapter();
-    OnnxBasicPitchModelRunner runner = tryCreateOnnxRunner();
+    NcnnBasicPitchModelRunner runner = tryCreateRunner();
     MultiPitchDetector basicPitchEngine = runner != null ? new BasicPitchProvider(runner) : null;
 
     List<Row> rows = new ArrayList<>();
@@ -279,7 +275,7 @@ class BaselineReportTest {
     System.out.println("[DEBUG_LOG] ");
     System.out.println(
         "[DEBUG_LOG] === Phase-0 A/B-Baseline (tone classes, MIDI 48..96, 2s/1s windows) ===");
-    System.out.println("[DEBUG_LOG] Basic Pitch (real ONNX) available: " + hasBasicPitch);
+    System.out.println("[DEBUG_LOG] Basic Pitch (real model) available: " + hasBasicPitch);
     System.out.println(
         "[DEBUG_LOG] | Case | Engine | P | R | F1 | t total (ms) | t/window (ms) | ~RAM (MB) | detected |");
     System.out.println("[DEBUG_LOG] |---|---|---:|---:|---:|---:|---:|---:|---|");
@@ -327,7 +323,7 @@ class BaselineReportTest {
   }
 
   // ---------------------------------------------------------------------------------------
-  // helpers: synthetic audio, real WAV loading, ONNX runner
+  // helpers: synthetic audio, real WAV loading, model runner
   // ---------------------------------------------------------------------------------------
 
   /**
@@ -378,25 +374,13 @@ class BaselineReportTest {
     }
   }
 
-  private OnnxBasicPitchModelRunner tryCreateOnnxRunner() {
+  private NcnnBasicPitchModelRunner tryCreateRunner() {
     try {
-      if (OnnxBasicPitchModelRunner.isBundledModelAvailable()) {
-        return OnnxBasicPitchModelRunner.fromBundledModel();
-      }
-      Path model = VENV_MODEL;
-      if (!Files.isRegularFile(model)) {
-        model = Paths.get("..").resolve(VENV_MODEL).normalize();
-      }
-      if (Files.isRegularFile(model)) {
-        return new OnnxBasicPitchModelRunner(model);
-      }
-    } catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
-      System.out.println("[DEBUG_LOG] ONNX native unavailable, Basic Pitch rows skipped: " + e);
-    } catch (Exception e) {
-      System.out.println(
-          "[DEBUG_LOG] could not create ONNX runner, Basic Pitch rows skipped: " + e);
+      return NcnnBasicPitchModelRunner.fromBundledModel();
+    } catch (Exception | LinkageError e) {
+      System.out.println("[DEBUG_LOG] could not load Basic Pitch, its rows are skipped: " + e);
+      return null;
     }
-    return null;
   }
 
   /** Minimal mono WAV payload (a class, not a record, to avoid array record components). */

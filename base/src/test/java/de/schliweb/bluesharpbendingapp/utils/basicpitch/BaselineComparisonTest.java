@@ -25,11 +25,8 @@ package de.schliweb.bluesharpbendingapp.utils.basicpitch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import de.schliweb.bluesharpbendingapp.utils.PitchDetector;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,9 +38,9 @@ import org.junit.jupiter.api.Test;
  * driven through the very same {@link BaselineComparison} harness on identical audio, and their
  * Precision/Recall/F1 are scored on tone classes and harp channels.
  *
- * <p>The Basic Pitch path is exercised here with a deterministic in-memory model runner (no ONNX
+ * <p>The Basic Pitch path is exercised here with a deterministic in-memory model runner (no native
  * dependency) so the comparison scaffolding is fully testable today; once a real {@link
- * BasicPitchModelRunner} (ONNX Runtime) is available it plugs into the identical harness.
+ * BasicPitchModelRunner} (NCNN) is available it plugs into the identical harness.
  */
 class BaselineComparisonTest {
 
@@ -131,36 +128,12 @@ class BaselineComparisonTest {
   }
 
   /**
-   * Returns the bundled {@code nmp.ort} model as a file (copied from the classpath to a temporary
-   * file), or {@code null} if it is not on the classpath.
-   */
-  private static Path locateModel() {
-    try (java.io.InputStream in =
-        OnnxBasicPitchModelRunner.class.getResourceAsStream(
-            OnnxBasicPitchModelRunner.BUNDLED_MODEL_RESOURCE)) {
-      if (in == null) {
-        return null;
-      }
-      Path file = Files.createTempFile("nmp", ".ort");
-      file.toFile().deleteOnExit();
-      Files.copy(in, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-      return file;
-    } catch (java.io.IOException e) {
-      return null;
-    }
-  }
-
-  /**
    * The real Phase-0 A/B baseline: the existing {@code ChordDetector} and the Basic Pitch frontend
-   * backed by the <em>real</em> ONNX model ({@link OnnxBasicPitchModelRunner}) are driven through
-   * the same harness on the identical synthetic C major chord. Skips when the model is not locally
-   * available (it is not committed) or no ONNX native is present for this platform.
+   * backed by the <em>real</em> model ({@link NcnnBasicPitchModelRunner}) are driven through the
+   * same harness on the identical synthetic C major chord.
    */
   @Test
-  void abComparisonWithRealOnnxModel() throws Exception {
-    Path model = locateModel();
-    assumeTrue(model != null, "Bundled Basic Pitch ONNX model not on the classpath; skipping");
-
+  void abComparisonWithRealModel() throws Exception {
     // Basic Pitch expects 22050 Hz; the runner resamples internally, so we synthesize at 22050.
     int sampleRate = 22050;
     double[] audio = generateChord(new double[] {C4, E4, G4}, sampleRate, 2.0);
@@ -170,22 +143,15 @@ class BaselineComparisonTest {
         harness.evaluateToneClasses(
             new ChordDetectorMultiPitchAdapter(), audio, sampleRate, groundTruth);
 
-    OnnxBasicPitchModelRunner runner;
-    try {
-      runner = new OnnxBasicPitchModelRunner(model);
-    } catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
-      assumeTrue(false, "ONNX Runtime native library unavailable on this platform; skipping: " + e);
-      return;
-    }
     BaselineComparison.Metrics basicPitch;
-    try (runner) {
+    try (NcnnBasicPitchModelRunner runner = NcnnBasicPitchModelRunner.fromBundledModel()) {
       basicPitch =
           harness.evaluateToneClasses(
               new BasicPitchProvider(runner), audio, sampleRate, groundTruth);
     }
 
     System.out.println(
-        "[DEBUG_LOG] === Phase-0 A/B baseline with REAL ONNX model (tone classes) ===");
+        "[DEBUG_LOG] === Phase-0 A/B baseline with the REAL model (tone classes) ===");
     System.out.println("[DEBUG_LOG] " + chordDetector.format());
     System.out.println("[DEBUG_LOG] " + basicPitch.format());
 
@@ -227,8 +193,8 @@ class BaselineComparisonTest {
 
   /**
    * A deterministic in-memory {@link BasicPitchModelRunner} that activates the note bins of the
-   * given MIDI notes across all frames. Stands in for the real ONNX model so the A/B harness is
-   * testable without the model dependency.
+   * given MIDI notes across all frames. Stands in for the real model so the A/B harness is testable
+   * without the model dependency.
    */
   private static BasicPitchModelRunner fakeRunner(int... midis) {
     return (audioData, sampleRate) -> {

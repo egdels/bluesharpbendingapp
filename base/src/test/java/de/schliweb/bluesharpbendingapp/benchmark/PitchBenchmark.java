@@ -34,7 +34,7 @@ import de.schliweb.bluesharpbendingapp.utils.PitchDetector;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.BasicPitchProvider;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.HarpTone;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchEngine;
-import de.schliweb.bluesharpbendingapp.utils.basicpitch.OnnxBasicPitchModelRunner;
+import de.schliweb.bluesharpbendingapp.utils.basicpitch.NcnnBasicPitchModelRunner;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -139,8 +139,8 @@ public final class PitchBenchmark {
   /**
    * The polyphonic detectors: the app's ChordDetector on microphone buffers, and the multi-pitch
    * engine (with harp mapping) backed by the ChordDetector and by Basic Pitch on 1 s windows, plus
-   * Basic Pitch's raw note events. The Basic Pitch runs are only included if ONNX Runtime and the
-   * model are available.
+   * Basic Pitch's raw note events. The Basic Pitch runs are only included if the native NCNN
+   * library and the model are available.
    *
    * @return the detector runs
    */
@@ -184,7 +184,7 @@ public final class PitchBenchmark {
               MULTI_PITCH_HOP));
       try {
         BasicPitchProvider raw =
-            new BasicPitchProvider(OnnxBasicPitchModelRunner.fromBundledModel());
+            new BasicPitchProvider(NcnnBasicPitchModelRunner.fromBundledModel());
         runs.add(
             new PolyRun(
                 poly(

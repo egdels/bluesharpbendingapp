@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Tests for the {@link BasicPitchProvider} note-event extraction. The model inference itself is
  * mocked by a {@link BasicPitchModelRunner} that returns synthetic frame tensors, so the test is
- * deterministic and requires no ONNX model.
+ * deterministic and requires no model.
  */
 class BasicPitchProviderTest {
 

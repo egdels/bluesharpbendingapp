@@ -31,7 +31,7 @@ import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/** Closing an engine must release the native ONNX Runtime session of its detector. */
+/** Closing an engine must release the native network of its detector. */
 class MultiPitchEngineCloseTest {
 
   /** A runner that only counts how often it was closed. */
@@ -71,13 +71,13 @@ class MultiPitchEngineCloseTest {
   }
 
   @Test
-  void realOnnxEngineCanBeClosedTwice() {
+  void realEngineCanBeClosedTwice() {
     MultiPitchEngine engine =
         MultiPitchEngine.createBasicPitch(
             AbstractHarmonica.create(AbstractHarmonica.KEY.C, AbstractHarmonica.TUNE.RICHTER));
     assumeTrue(
         engine.selectedEngine() == MultiPitchEngine.Engine.BASIC_PITCH,
-        "ONNX Runtime or model unavailable; skipping");
+        "Basic Pitch unavailable; skipping");
     assertDoesNotThrow(engine::close);
     assertDoesNotThrow(engine::close);
   }

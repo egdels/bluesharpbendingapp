@@ -27,11 +27,11 @@ package de.schliweb.bluesharpbendingapp.utils.basicpitch;
  * Deterministic audio pre-processing for the Basic Pitch model: resamples an arbitrary mono signal
  * to the model's required sample rate of {@value #TARGET_SAMPLE_RATE} Hz.
  *
- * <p>Every platform-specific {@link BasicPitchModelRunner} (Desktop/ONNX, Android/ONNX, Web) has to
- * feed the network with 22050 Hz mono samples (Basic Pitch ICASSP-2022 specification). The
- * microphone front-ends of Let's Bend, however, capture at higher, platform-dependent rates (e.g.
- * 44100/48000 Hz). This helper isolates that conversion so it can be reused and unit-tested
- * independently of the actual ML inference (which needs an external runtime and the bundled model).
+ * <p>Every platform-specific {@link BasicPitchModelRunner} (Desktop, Android, Web) has to feed the
+ * network with 22050 Hz mono samples (Basic Pitch ICASSP-2022 specification). The microphone
+ * front-ends of Let's Bend, however, capture at higher, platform-dependent rates (e.g. 44100/48000
+ * Hz). This helper isolates that conversion so it can be reused and unit-tested independently of
+ * the actual ML inference (which needs an external runtime and the bundled model).
  *
  * <p>The implementation uses linear interpolation, which is sufficient for a multi-pitch frontend:
  * Basic Pitch is robust against the minor high-frequency roll-off, and the alternative

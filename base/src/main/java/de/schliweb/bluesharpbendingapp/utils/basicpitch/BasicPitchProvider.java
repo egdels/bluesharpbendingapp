@@ -130,7 +130,7 @@ public final class BasicPitchProvider implements MultiPitchDetector {
     return new NoteEvent(start, end, midi, peak);
   }
 
-  /** Closes the model runner if it holds native resources (the ONNX Runtime session). */
+  /** Closes the model runner if it holds native resources (the loaded network). */
   @Override
   public void close() {
     if (runner instanceof AutoCloseable closeable) {

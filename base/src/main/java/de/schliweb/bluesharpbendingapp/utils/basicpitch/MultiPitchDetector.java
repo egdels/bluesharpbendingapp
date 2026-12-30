@@ -55,7 +55,7 @@ public interface MultiPitchDetector extends AutoCloseable {
   String name();
 
   /**
-   * Releases native resources held by the detector (e.g. an ONNX Runtime session). The default
+   * Releases native resources held by the detector (e.g. a loaded network). The default
    * implementation does nothing; detectors without native resources need not override it. Errors
    * are not propagated.
    */

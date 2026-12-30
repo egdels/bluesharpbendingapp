@@ -31,7 +31,7 @@ for SCAN_DIR in "${SCAN_DIRS[@]}"; do
       --processes 4 \
       --timeout 120 \
       --ignore "*.so" \
-      --ignore "*.ort" \
+      --ignore "*.ncnn.bin" \
       --ignore "*.traineddata" \
       --ignore "*.ttf" \
       --ignore "*.otf" \

@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * maximum age, otherwise an empty result.
  *
  * <p>All access to the engine (inference, harmonica changes and closing) happens on the worker
- * thread, so the native ONNX Runtime session is never closed during an inference.
+ * thread, so the native network is never closed during an inference.
  */
 public final class MultiPitchChordTracker implements AutoCloseable {
 
