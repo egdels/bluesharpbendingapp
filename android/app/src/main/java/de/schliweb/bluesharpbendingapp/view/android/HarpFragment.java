@@ -732,9 +732,6 @@ public class HarpFragment extends Fragment implements HarpView, FragmentView {
         textView.setVisibility(View.INVISIBLE);
       }
     }
-
-    // Drop any cached HarpViewNoteElement instances to avoid stale state
-    HarpViewNoteElementAndroid.clearInstances();
   }
 
   /**

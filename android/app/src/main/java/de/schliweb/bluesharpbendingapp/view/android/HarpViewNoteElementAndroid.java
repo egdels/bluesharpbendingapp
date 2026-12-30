@@ -28,8 +28,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
+import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
-import java.util.HashMap;
 
 /**
  * A class representing a note element in a harp view for Android platform. This class is
@@ -41,13 +41,6 @@ import java.util.HashMap;
  * note-related visual properties.
  */
 public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
-
-  /**
-   * A static map associating TextView objects with their respective HarpViewNoteElementAndroid
-   * instances. Ensures that each TextView has a unique corresponding instance of
-   * HarpViewNoteElementAndroid. Used to manage and retrieve instances efficiently.
-   */
-  private static final HashMap<TextView, HarpViewNoteElementAndroid> instances = new HashMap<>();
 
   /**
    * A `TextView` instance used to display note-related information, including graphical and textual
@@ -98,7 +91,7 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
    * reset to a default state when necessary, to ensure consistency and proper interaction with the
    * underlying logic of pitching and cent display.
    */
-  private TextView enlargedTextView;
+  private volatile TextView enlargedTextView;
 
   /**
    * Constructs a new HarpViewNoteElementAndroid instance with the specified TextView. Initializes
@@ -113,17 +106,23 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
   }
 
   /**
-   * Retrieves an existing instance of {@code HarpViewNoteElementAndroid} associated with the
-   * specified {@code TextView}, or creates a new one if no such instance exists.
+   * Returns the element that belongs to the given {@code TextView}, creating it on first use.
    *
-   * @param textView the {@code TextView} linked to the desired {@code HarpViewNoteElementAndroid}
-   *     instance.
-   * @return the {@code HarpViewNoteElementAndroid} instance associated with the specified {@code
-   *     TextView}.
+   * <p>The element is kept as a tag of the view, so it lives exactly as long as the view. A static
+   * registry kept every view of every destroyed fragment, and through it the activity, alive.
+   *
+   * @param textView the note cell
+   * @return the element of that cell
    */
   @NonNull
   public static HarpViewNoteElementAndroid getInstance(@NonNull TextView textView) {
-    return instances.computeIfAbsent(textView, HarpViewNoteElementAndroid::new);
+    Object tag = textView.getTag(R.id.note_element_tag);
+    if (tag instanceof HarpViewNoteElementAndroid element) {
+      return element;
+    }
+    HarpViewNoteElementAndroid element = new HarpViewNoteElementAndroid(textView);
+    textView.setTag(R.id.note_element_tag, element);
+    return element;
   }
 
   @Override
@@ -134,7 +133,7 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
             if (enlargedTextView != null && noteTextView != null) {
               TextViewUtils.updateEnlargedTextViewLine(enlargedTextView, cents);
               TextViewUtils.updateTextViewCent(
-                  enlargedTextView, (String) noteTextView.getText(), cents);
+                  enlargedTextView, noteTextView.getText().toString(), cents);
             }
           });
     }
@@ -154,7 +153,7 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
             if (enlargedTextView != null && noteTextView != null) {
               TextViewUtils.clearTextViewLine(enlargedTextView);
               TextViewUtils.updateTextViewCent(
-                  enlargedTextView, (String) noteTextView.getText(), 0);
+                  enlargedTextView, noteTextView.getText().toString(), 0);
             }
           });
     }
@@ -181,7 +180,7 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
     // Only proceed if a valid TextView was provided
     if (enlargedTextView != null) {
       // Clear any existing text and line in the enlarged TextView
-      TextViewUtils.updateTextViewCent(enlargedTextView, (String) noteTextView.getText(), 0);
+      TextViewUtils.updateTextViewCent(enlargedTextView, noteTextView.getText().toString(), 0);
       TextViewUtils.clearTextViewLine(enlargedTextView);
     }
   }
@@ -205,14 +204,5 @@ public class HarpViewNoteElementAndroid implements HarpViewNoteElement {
   public void setBackgroundResource(int resourceId) {
     noteTextView.setBackgroundResource(resourceId);
     this.initialBackgroundColor = TextViewUtils.saveBackgroundColor(noteTextView);
-  }
-
-  /**
-   * Clears all instances of {@code HarpViewNoteElementAndroid} stored in the internal instance
-   * registry. This method is typically used to release memory or reset the state of the
-   * application.
-   */
-  public static void clearInstances() {
-    instances.clear();
   }
 }

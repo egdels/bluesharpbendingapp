@@ -27,8 +27,8 @@ package de.schliweb.bluesharpbendingapp.view.android;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.FragmentActivity;
+import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
-import java.util.HashMap;
 import lombok.Setter;
 
 /**
@@ -43,15 +43,6 @@ import lombok.Setter;
  * <p>Implements the {@code HarpViewNoteElement} interface.
  */
 public class TrainingViewNoteElementAndroid implements HarpViewNoteElement {
-
-  /**
-   * A static mapping that associates {@link TextView} instances with their corresponding {@link
-   * TrainingViewNoteElementAndroid} objects. This allows the system to maintain a single instance
-   * of {@link TrainingViewNoteElementAndroid} for each {@link TextView}, supporting efficient reuse
-   * and ensuring correct association between a visual TextView and its functional data.
-   */
-  private static final HashMap<TextView, TrainingViewNoteElementAndroid> instances =
-      new HashMap<>();
 
   /**
    * A TextView used to display the current musical note and its associated pitch offset (cents).
@@ -76,7 +67,7 @@ public class TrainingViewNoteElementAndroid implements HarpViewNoteElement {
    * and formatting purposes. It is expected to be dynamically updated based on the application's
    * context and the current musical note being processed.
    */
-  @Setter private String noteName;
+  @Setter private volatile String noteName;
 
   /**
    * Constructor for the TrainingViewNoteElementAndroid class. This initializes the noteTextView and
@@ -90,16 +81,23 @@ public class TrainingViewNoteElementAndroid implements HarpViewNoteElement {
   }
 
   /**
-   * Retrieves an instance of the TrainingViewNoteElementAndroid associated with the given TextView.
-   * The method ensures that the same instance is reused for a specific TextView.
+   * Returns the element that belongs to the given {@code TextView}, creating it on first use.
    *
-   * @param textView The TextView instance for which the TrainingViewNoteElementAndroid instance is
-   *     to be retrieved.
-   * @return An instance of TrainingViewNoteElementAndroid associated with the specified TextView.
+   * <p>The element is kept as a tag of the view, so it lives exactly as long as the view. A static
+   * registry kept the views of every destroyed fragment, and through them the activity, alive.
+   *
+   * @param textView the training note view
+   * @return the element of that view
    */
   @NonNull
   public static TrainingViewNoteElementAndroid getInstance(@NonNull TextView textView) {
-    return instances.computeIfAbsent(textView, TrainingViewNoteElementAndroid::new);
+    Object tag = textView.getTag(R.id.note_element_tag);
+    if (tag instanceof TrainingViewNoteElementAndroid element) {
+      return element;
+    }
+    TrainingViewNoteElementAndroid element = new TrainingViewNoteElementAndroid(textView);
+    textView.setTag(R.id.note_element_tag, element);
+    return element;
   }
 
   @Override

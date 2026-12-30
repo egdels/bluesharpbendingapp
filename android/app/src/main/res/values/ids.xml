@@ -138,5 +138,7 @@
     <item type="id" name="channel_10_note_2"/>
     <item type="id" name="channel_10_note_3"/>
     <item type="id" name="channel_10_note_4"/>
+    <!-- Tag key under which a note cell keeps its view element -->
+    <item name="note_element_tag" type="id" />
 </resources>
  
