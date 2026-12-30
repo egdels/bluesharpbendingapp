@@ -204,6 +204,57 @@ dependencies {
 
 android.buildTypes.release.ndk.debugSymbolLevel = 'FULL'
 
+// The licence texts the app has to carry (its own, the Basic Pitch model's, ONNX Runtime's and
+// those of the components linked into the ONNX Runtime libraries) are packaged as assets and shown
+// on the About screen. They are copied from the repository, so the APK does not depend on whether
+// the ONNX Runtime submodule is checked out.
+abstract class LicenseAssetsTask extends DefaultTask {
+    @Input
+    abstract MapProperty<String, String> getNames()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getSources()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void copyLicenses() {
+        def target = new File(outputDir.get().asFile, "licenses")
+        project.delete(target)
+        target.mkdirs()
+        def root = project.rootProject.projectDir
+        names.get().each { source, name ->
+            def file = new File(root, source)
+            if (!file.isFile()) {
+                throw new GradleException("License file missing: ${source}")
+            }
+            new File(target, name).bytes = file.bytes
+        }
+    }
+}
+
+def licenseAssets = [
+        'LICENSE'                                               : '1_LetsBend_LICENSE.txt',
+        'NOTICE'                                                : '2_LetsBend_NOTICE.txt',
+        'third_party_licenses/basic-pitch/LICENSE'              : '3_BasicPitch_LICENSE.txt',
+        'third_party_licenses/basic-pitch/NOTICE'               : '4_BasicPitch_NOTICE.txt',
+        'third_party_licenses/onnxruntime/LICENSE'              : '5_ONNXRuntime_LICENSE.txt',
+        'third_party_licenses/onnxruntime/ThirdPartyNotices.txt': '6_ONNXRuntime_ThirdPartyNotices.txt',
+]
+
+def prepareLicenseAssets = tasks.register('prepareLicenseAssets', LicenseAssetsTask) {
+    names = licenseAssets
+    sources.from(licenseAssets.keySet().collect { rootProject.file(it) })
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(prepareLicenseAssets, { it.outputDir })
+    }
+}
+
 tasks.withType(Test).configureEach {
     testLogging {
         events "passed", "skipped", "failed"

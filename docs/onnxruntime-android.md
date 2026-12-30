@@ -129,3 +129,10 @@ fdroiddata (F-Droid's CI builds it) or `fdroid build` with the fdroidserver Dock
 compare the APK with the CI release APK (e.g. `diffoscope`).
 
 - `AutoUpdateMode` keeps working as long as the recipe of the new version is copied unchanged.
+
+## Licence texts
+
+The app packages `third_party_licenses/onnxruntime/LICENSE` and `ThirdPartyNotices.txt` as assets
+(About > Open-source licenses) and `NOTICE` names the ONNX Runtime version. `ThirdPartyNotices.txt`
+is a copy of the file of the same name in `external/onnxruntime`; when the submodule is updated,
+copy it again and adjust the version in `NOTICE`.

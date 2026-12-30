@@ -66,6 +66,7 @@
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">ユーザーガイド</string>
+    <string name="about_licenses">オープンソースライセンス</string>
     <string name="show_chord_experimental">コードを表示（実験的）</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">お気に入りに保存しました</string>

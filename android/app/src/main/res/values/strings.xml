@@ -67,6 +67,7 @@
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">User Guide</string>
+    <string name="about_licenses">Open-source licenses</string>
     <string name="show_chord_experimental">Show Chord (Experimental)</string>
     <!-- Favorites -->
     <string name="favs_saved">Saved as favorite</string>

@@ -19,3 +19,17 @@ ONNX Runtime (desktop version, com.microsoft.onnxruntime:onnxruntime 1.23.0)
   Licensed under the MIT License.
   Source: https://github.com/microsoft/onnxruntime
   License: third_party_licenses/onnxruntime/LICENSE
+
+ONNX Runtime (Android version, built from source: git submodule
+external/onnxruntime at v1.31.1, reduced build by
+scripts/build_onnxruntime_android.sh)
+  Copyright (c) Microsoft Corporation
+  Licensed under the MIT License.
+  Source: https://github.com/microsoft/onnxruntime
+  License: third_party_licenses/onnxruntime/LICENSE
+  The native libraries contain third-party components of ONNX Runtime;
+  their notices: third_party_licenses/onnxruntime/ThirdPartyNotices.txt
+  (copy of ThirdPartyNotices.txt of that ONNX Runtime version).
+
+The Android app carries these texts in its assets (licenses/) and shows
+them under About > Open-source licenses.

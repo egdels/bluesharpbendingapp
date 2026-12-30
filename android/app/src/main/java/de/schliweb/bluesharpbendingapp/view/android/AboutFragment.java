@@ -24,6 +24,7 @@ package de.schliweb.bluesharpbendingapp.view.android;
  *
  */
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -35,12 +36,18 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.databinding.FragmentAboutBinding;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import de.schliweb.bluesharpbendingapp.view.AboutView;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * AboutFragment is a fragment class that represents the "About" section of the application. It
@@ -122,8 +129,15 @@ public class AboutFragment extends Fragment implements AboutView, FragmentView {
         v -> {
           Intent browserIntent =
               new Intent(Intent.ACTION_VIEW, Uri.parse("https://letsbend.de/doc.html"));
-          startActivity(browserIntent);
+          try {
+            startActivity(browserIntent);
+          } catch (ActivityNotFoundException e) {
+            // No browser on the device
+            LoggingUtils.logError("No app found to open the user guide", e);
+          }
         });
+
+    binding.aboutLicenses.setOnClickListener(v -> showLicenses());
 
     FragmentViewModel viewModel =
         new ViewModelProvider(requireActivity()).get(FragmentViewModel.class);
@@ -135,6 +149,58 @@ public class AboutFragment extends Fragment implements AboutView, FragmentView {
    * fragment. This method cleans up resources associated with the view, specifically setting the
    * binding to null to prevent memory leaks.
    */
+  /** Folder of the licence texts in the assets, filled by the build (prepareLicenseAssets). */
+  private static final String LICENSES_DIR = "licenses";
+
+  /** Lets the user pick one of the licence texts the app carries and shows it. */
+  private void showLicenses() {
+    Context context = requireContext();
+    String[] files;
+    try {
+      files = context.getAssets().list(LICENSES_DIR);
+    } catch (IOException e) {
+      LoggingUtils.logError("Failed to list the license texts", e);
+      return;
+    }
+    if (files == null || files.length == 0) {
+      return;
+    }
+    Arrays.sort(files);
+    String[] titles = new String[files.length];
+    for (int i = 0; i < files.length; i++) {
+      // "5_ONNXRuntime_LICENSE.txt" -> "ONNXRuntime LICENSE"
+      titles[i] = files[i].replaceFirst("^\\d+_", "").replaceFirst("\\.txt$", "").replace('_', ' ');
+    }
+    String[] names = files;
+    new AlertDialog.Builder(context)
+        .setTitle(R.string.about_licenses)
+        .setItems(titles, (dialog, which) -> showLicense(titles[which], names[which]))
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
+  private void showLicense(String title, String file) {
+    Context context = requireContext();
+    String text;
+    try (InputStream in = context.getAssets().open(LICENSES_DIR + "/" + file)) {
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] buffer = new byte[8192];
+      int read;
+      while ((read = in.read(buffer)) != -1) {
+        out.write(buffer, 0, read);
+      }
+      text = out.toString(StandardCharsets.UTF_8.name());
+    } catch (IOException e) {
+      LoggingUtils.logError("Failed to read the license text", e);
+      return;
+    }
+    new AlertDialog.Builder(context)
+        .setTitle(title)
+        .setMessage(text)
+        .setPositiveButton(android.R.string.ok, null)
+        .show();
+  }
+
   @Override
   public void onDestroyView() {
     super.onDestroyView();

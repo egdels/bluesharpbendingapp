@@ -66,6 +66,7 @@
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">用户指南</string>
+    <string name="about_licenses">开源许可</string>
     <string name="show_chord_experimental">显示和弦（实验性）</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">已保存到收藏夹</string>
