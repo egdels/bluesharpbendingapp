@@ -139,4 +139,24 @@ class FrequencySmootherTest {
     // Smoothed output should have less deviation than raw input (max raw deviation is 1.5)
     assertTrue(maxDeviation < 1.5, "Smoothed deviation should be less than raw deviation");
   }
+
+  /**
+   * A new note is taken over at once. Smoothed, the value glided from C4 to G4 over several frames
+   * and on the way passed D4, E4 and F4, which lit up their holes.
+   */
+  @Test
+  void aJumpToAnotherNoteIsNotSmoothed() {
+    smoother.smooth(261.63); // C4
+    assertEquals(392.0, smoother.smooth(392.0), 0.001); // G4
+    // and from there on it is smoothed again
+    assertEquals(0.3 * 394.0 + 0.7 * 392.0, smoother.smooth(394.0), 0.001);
+  }
+
+  /** A bend moves in small steps from frame to frame and stays smoothed. */
+  @Test
+  void aBendIsStillSmoothed() {
+    smoother.smooth(440.0);
+    double step = 440.0 * Math.pow(2, -25.0 / 1200.0); // 25 cents down
+    assertEquals(0.3 * step + 0.7 * 440.0, smoother.smooth(step), 0.001);
+  }
 }

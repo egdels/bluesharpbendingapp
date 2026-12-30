@@ -52,6 +52,13 @@ public class FrequencySmoother {
    */
   private static final int MAX_HOLD_FRAMES = 8;
 
+  /**
+   * A step larger than this between two frames is a new note, not a fluctuation to be smoothed. A
+   * bend moves far less from one frame to the next; neighbouring notes are at least 100 cents
+   * apart.
+   */
+  private static final double JUMP_CENTS = 80.0;
+
   /** The current smoothed frequency value. A value of -1 indicates no valid frequency. */
   private double smoothedFrequency = -1;
 
@@ -80,7 +87,9 @@ public class FrequencySmoother {
   public double smooth(double frequency) {
     if (frequency > 0) {
       noSignalCount = 0;
-      if (smoothedFrequency <= 0) {
+      if (smoothedFrequency <= 0 || isJump(frequency)) {
+        // A new note: take it over at once. Smoothed, the value would glide from the old note to
+        // the new one over several frames and pass through the notes in between.
         smoothedFrequency = frequency;
       } else {
         smoothedFrequency = ALPHA * frequency + (1 - ALPHA) * smoothedFrequency;
@@ -98,6 +107,12 @@ public class FrequencySmoother {
     // Too many frames without signal, reset
     smoothedFrequency = -1;
     return -1;
+  }
+
+  /** Whether the frequency is further than {@link #JUMP_CENTS} from the smoothed one. */
+  private boolean isJump(double frequency) {
+    double cents = 1200.0 * Math.log(frequency / smoothedFrequency) / Math.log(2.0);
+    return Math.abs(cents) > JUMP_CENTS;
   }
 
   /** Resets the smoother to its initial state, clearing any stored frequency and signal count. */
