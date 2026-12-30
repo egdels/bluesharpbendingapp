@@ -151,6 +151,23 @@ public final class PitchBenchmark {
             poly("ChordDetector", (w, sr) -> PitchDetector.detectChord(w, sr).pitches()),
             DESKTOP_FRAME,
             DESKTOP_FRAME / 2));
+    // Android: the microphone delivers 1024-sample frames. Up to 3.9.0 the ChordDetector got one
+    // such frame; now it gets the last 4410 samples (0.1 s, as on
+    // the desktop), every 1024 samples.
+    runs.add(
+        new PolyRun(
+            poly(
+                "ChordDetector, Android 1024 frame",
+                (w, sr) -> PitchDetector.detectChord(w, sr).pitches()),
+            1024,
+            1024));
+    runs.add(
+        new PolyRun(
+            poly(
+                "ChordDetector, Android 4410 window",
+                (w, sr) -> PitchDetector.detectChord(w, sr).pitches()),
+            DESKTOP_FRAME,
+            1024));
     runs.add(
         new PolyRun(
             engineDetector("Engine: ChordDetector", MultiPitchEngine.createDefault()),

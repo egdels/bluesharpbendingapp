@@ -28,7 +28,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
-import de.schliweb.bluesharpbendingapp.model.mircophone.android.MicrophoneAndroid
+import de.schliweb.bluesharpbendingapp.model.microphone.android.MicrophoneAndroid
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test

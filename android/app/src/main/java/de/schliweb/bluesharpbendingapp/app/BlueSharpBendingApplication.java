@@ -27,7 +27,7 @@ package de.schliweb.bluesharpbendingapp.app;
 import android.app.Application;
 import androidx.annotation.Nullable;
 import de.schliweb.bluesharpbendingapp.di.*;
-import de.schliweb.bluesharpbendingapp.model.mircophone.android.MicrophoneAndroid;
+import de.schliweb.bluesharpbendingapp.model.microphone.android.MicrophoneAndroid;
 import de.schliweb.bluesharpbendingapp.service.SharedPreferencesSettingsStore;
 import de.schliweb.bluesharpbendingapp.view.MainWindow;
 import lombok.Getter;

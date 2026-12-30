@@ -1,4 +1,4 @@
-package de.schliweb.bluesharpbendingapp.model.mircophone.android;
+package de.schliweb.bluesharpbendingapp.model.microphone.android;
 
 /*
  * Copyright (c) 2023 Christian Kierdorf
@@ -38,11 +38,12 @@ import de.schliweb.bluesharpbendingapp.model.microphone.MicrophoneHandler;
 import de.schliweb.bluesharpbendingapp.utils.*;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchChordTracker;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchEngine;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -114,155 +115,211 @@ public class MicrophoneAndroid extends AbstractMicrophone {
   private volatile MicrophoneHandler microphoneHandler;
 
   /**
-   * The {@code executor} is a thread pool used to handle asynchronous or parallel tasks related to
-   * the microphone's operation and audio data processing.
-   *
-   * <p>This {@link ExecutorService} enables the decoupling of audio data recording and processing
-   * activities by distributing these tasks across multiple threads. It helps enhance performance
-   * and maintain responsiveness, especially during real-time audio analysis. Tasks in this thread
-   * pool may include operations like audio data capture, queuing, and processing with selected
-   * pitch detection algorithms.
-   *
-   * <p>The thread pool's lifecycle must be carefully managed to ensure proper resource cleanup when
-   * tasks are no longer needed, such as shutting down the pool when the microphone is closed.
-   *
-   * <p>Note: The configuration of this {@code ExecutorService} (e.g., thread count) can
-   * significantly impact the overall performance of audio-related operations.
+   * Length of the audio the ChordDetector analyses: 0.1 s, as on the desktop. One microphone frame
+   * (about 1024 samples) is too short to tell the notes of a chord apart - in the synthetic
+   * benchmark ({@code :base:pitchBenchmark}) it found 12 to 44 % of the chord notes, with this
+   * window 80 to 100 %.
    */
+  private static final int CHORD_WINDOW_SAMPLES = SAMPLE_RATE / 10;
+
+  /** The last {@link #CHORD_WINDOW_SAMPLES} samples; used by the analysis thread only. */
+  private final double[] chordHistory = new double[CHORD_WINDOW_SAMPLES];
+
+  /** Frames waiting for analysis; beyond this the oldest frame is dropped. */
+  private static final int MAX_QUEUED_FRAMES = 8;
+
+  /** How often capture is set up again after it failed, before giving up until the next open. */
+  private static final int MAX_CAPTURE_RESTARTS = 3;
+
+  private static final long CAPTURE_RESTART_DELAY_MS = 500;
+
+  /** Guards {@link #executor} and {@link #processingExecutor}. */
+  private final Object lifecycleLock = new Object();
+
+  /** Runs the capture loop; null while the microphone is closed. */
   private ExecutorService executor;
 
-  /**
-   * An {@link ExecutorService} used for managing the execution of audio processing tasks.
-   *
-   * <p>This thread pool is dedicated to handling audio data processing tasks that require
-   * concurrency or background execution. It ensures that audio data is processed asynchronously
-   * without blocking the main thread or audio recording tasks.
-   *
-   * <p>Specific tasks executed by this {@code ExecutorService} include: - Processing raw audio data
-   * to detect pitch and calculate RMS. - Applying the selected pitch detection algorithm (e.g.,
-   * YIN, MPM). - Sending processed audio information (frequency and RMS) to the {@code
-   * MicrophoneHandler}.
-   *
-   * <p>The configuration (e.g., thread pool size) and lifecycle management of this {@code
-   * ExecutorService} are managed within the MicrophoneAndroid class.
-   *
-   * <p>Care must be taken to properly shut down the executor service to release system resources
-   * when the microphone is closed or the application is terminated.
-   */
+  /** Runs the analysis of the captured frames; null while the microphone is closed. */
   private ExecutorService processingExecutor;
 
   /**
-   * Initializes and starts recording audio using the device's microphone. The method sets up an
-   * AudioRecord instance and associated worker threads to read, queue, and process audio data in a
-   * multi-threaded environment.
+   * Starts capturing and analysing audio: one thread reads from the {@link AudioRecord} and queues
+   * the frames, another one analyses them and passes the result to the handler.
    *
-   * <p>During operation: - One thread is established for audio capture and reads raw audio data
-   * into a buffer, which is subsequently added to a shared queue. - Another thread fetches audio
-   * data from the queue and processes it using the configured algorithm for further analysis.
-   *
-   * <p>The method handles any errors during initialization or audio capture, ensuring proper
-   * resource cleanup such as stopping and releasing the AudioRecord instance and interrupting
-   * threads when stopping the recording process.
-   *
-   * <p>Logs critical errors such as initialization failures or audio read errors to assist with
-   * debugging and tracking application behavior.
-   *
-   * <p>If exceptions occur during the recording setup or execution, they are caught, logged, and
-   * the method exits gracefully.
+   * <p>A capture that is still running is stopped first, so calling this twice never leaves a
+   * second recording behind.
    */
-  @SuppressLint("MissingPermission")
   @Override
   public void open() {
+    synchronized (lifecycleLock) {
+      closeLocked();
+
+      // Bounded: if analysis falls behind, old frames are dropped instead of the display lagging
+      // further and further behind the player.
+      BlockingQueue<float[]> audioDataQueue = new ArrayBlockingQueue<>(MAX_QUEUED_FRAMES);
+
+      executor = Executors.newSingleThreadExecutor(r -> new Thread(r, "mic-capture"));
+      processingExecutor = Executors.newSingleThreadExecutor(r -> new Thread(r, "mic-analysis"));
+
+      executor.execute(() -> captureLoop(audioDataQueue));
+      processingExecutor.execute(() -> processingLoop(audioDataQueue));
+    }
+  }
+
+  /**
+   * Reads audio until the thread is interrupted. If the {@link AudioRecord} cannot be set up or
+   * reports an error (for example after the audio server restarted), capture is set up again a few
+   * times before giving up; it used to end silently until the app was paused and resumed.
+   */
+  private void captureLoop(BlockingQueue<float[]> audioDataQueue) {
+    Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
+    final float[] buffer = new float[BUFFER_SIZE / 4];
+    int failures = 0;
+
+    while (!Thread.currentThread().isInterrupted()) {
+      AudioRecord audioRecord = createAudioRecord();
+      try {
+        if (audioRecord == null) {
+          failures++;
+        } else {
+          audioRecord.startRecording();
+          if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+            LoggingUtils.logError("AudioRecord did not start recording");
+            failures++;
+          } else {
+            while (!Thread.currentThread().isInterrupted()) {
+              int samplesRead =
+                  audioRecord.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
+              if (samplesRead > 0) {
+                failures = 0;
+                float[] dataCopy = new float[samplesRead];
+                System.arraycopy(buffer, 0, dataCopy, 0, samplesRead);
+                while (!audioDataQueue.offer(dataCopy)) {
+                  audioDataQueue.poll(); // drop the oldest frame
+                }
+                feedChordTracker(dataCopy);
+              } else if (samplesRead < 0) {
+                LoggingUtils.logError("AudioRecord read error", String.valueOf(samplesRead));
+                failures++;
+                break;
+              }
+            }
+          }
+        }
+      } catch (RuntimeException e) {
+        LoggingUtils.logError("Audio capture failed", e);
+        failures++;
+      } finally {
+        release(audioRecord);
+      }
+
+      if (Thread.currentThread().isInterrupted()) {
+        break;
+      }
+      if (failures > MAX_CAPTURE_RESTARTS) {
+        LoggingUtils.logError("Audio capture given up after repeated failures");
+        break;
+      }
+      try {
+        Thread.sleep(CAPTURE_RESTART_DELAY_MS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+    LoggingUtils.logOperationCompleted("Audio recording thread");
+  }
+
+  /** Creates an initialized {@link AudioRecord}, or returns null if that is not possible. */
+  @SuppressLint("MissingPermission")
+  @Nullable
+  private AudioRecord createAudioRecord() {
+    AudioRecord audioRecord = null;
     try {
-      AudioRecord audioRecord =
+      // Twice the read size, so a delayed read does not immediately overrun the recorder.
+      audioRecord =
           new AudioRecord(
               MediaRecorder.AudioSource.MIC,
               SAMPLE_RATE,
               AudioFormat.CHANNEL_IN_MONO,
               AudioFormat.ENCODING_PCM_FLOAT,
-              BUFFER_SIZE);
-
-      if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
-        LoggingUtils.logError("Failed to initialize AudioRecord");
-        return;
+              BUFFER_SIZE * 2);
+      if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
+        return audioRecord;
       }
+      LoggingUtils.logError("Failed to initialize AudioRecord");
+    } catch (RuntimeException e) {
+      LoggingUtils.logError("Failed to create AudioRecord", e);
+    }
+    release(audioRecord);
+    return null;
+  }
 
-      BlockingQueue<float[]> audioDataQueue = new LinkedBlockingQueue<>();
-      processingExecutor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+  private static void release(@Nullable AudioRecord audioRecord) {
+    if (audioRecord == null) {
+      return;
+    }
+    try {
+      if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+        audioRecord.stop();
+      }
+    } catch (RuntimeException e) {
+      LoggingUtils.logError("Failed to stop AudioRecord", e);
+    }
+    audioRecord.release();
+  }
 
-      // Reusable buffer
-      final float[] buffer = new float[BUFFER_SIZE / 4];
-
-      executor = Executors.newFixedThreadPool(1);
-
-      executor.execute(
-          () -> {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
-            audioRecord.startRecording();
-
-            try {
-              while (!Thread.currentThread().isInterrupted()) {
-                int bytesRead =
-                    audioRecord.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
-                if (bytesRead > 0) {
-                  float[] dataCopy = new float[bytesRead];
-                  System.arraycopy(buffer, 0, dataCopy, 0, bytesRead);
-                  // add to queue
-                  boolean offer = audioDataQueue.offer(dataCopy);
-                  feedChordTracker(dataCopy);
-                  LoggingUtils.logDebug("Audio data added to queue", String.valueOf(offer));
-                } else if (bytesRead < 0) {
-                  LoggingUtils.logError("AudioRecord read error", String.valueOf(bytesRead));
-                  break;
-                }
-              }
-            } finally {
-              audioRecord.stop();
-              audioRecord.release();
-              LoggingUtils.logOperationCompleted("Audio recording thread");
-            }
-          });
-
-      // process in parallel
-      processingExecutor.execute(
-          () -> {
-            while (!Thread.currentThread().isInterrupted()) {
-              try {
-                float[] audioFrame = audioDataQueue.take();
-                // process
-                processAudioData(audioFrame, audioFrame.length);
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                LoggingUtils.logOperationCompleted("Processing thread interrupted");
-              }
-            }
-          });
-
-    } catch (Exception e) {
-      LoggingUtils.logError("Failed to start recording", e);
+  /**
+   * Analyses the queued frames until the thread is interrupted. An exception from a detector or
+   * from the handler is logged and the next frame is processed: uncaught, it ended the thread and
+   * with it the whole app.
+   */
+  private void processingLoop(BlockingQueue<float[]> audioDataQueue) {
+    Arrays.fill(chordHistory, 0); // no audio from before the microphone was closed
+    while (!Thread.currentThread().isInterrupted()) {
+      try {
+        float[] audioFrame = audioDataQueue.take();
+        processAudioData(audioFrame, audioFrame.length);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } catch (RuntimeException e) {
+        LoggingUtils.logError("Audio frame could not be processed", e);
+      }
     }
   }
 
   /**
-   * Closes the microphone and releases associated resources.
-   *
-   * <p>This method shuts down the executor services used for audio recording and processing,
-   * effectively stopping all audio capture and analysis operations. It ensures proper cleanup of
-   * system resources when the microphone is no longer needed.
-   *
-   * <p>This implementation gracefully terminates the thread pools without forcibly interrupting
-   * running tasks, allowing them to complete their current work.
+   * Appends the frame to the history and returns the last {@link #CHORD_WINDOW_SAMPLES} samples,
+   * oldest first. Until enough audio has arrived, the start of the window is silence.
+   */
+  private double[] chordWindow(double[] frame) {
+    int n = Math.min(frame.length, CHORD_WINDOW_SAMPLES);
+    System.arraycopy(chordHistory, n, chordHistory, 0, CHORD_WINDOW_SAMPLES - n);
+    System.arraycopy(frame, frame.length - n, chordHistory, CHORD_WINDOW_SAMPLES - n, n);
+    return chordHistory.clone();
+  }
+
+  /**
+   * Stops capturing and analysing audio. The loops are interrupted; the capture thread stops and
+   * releases its {@link AudioRecord} when it ends.
    */
   @Override
   public void close() {
+    synchronized (lifecycleLock) {
+      closeLocked();
+    }
+  }
+
+  private void closeLocked() {
     // shutdownNow() interrupts the recording and processing loops. shutdown() alone let them run
     // on: every close()/open() (e.g. on each algorithm or confidence selection) left another
     // AudioRecord recording, and all of them kept feeding the handler and the chord tracker.
     if (executor != null) {
       executor.shutdownNow();
+      executor = null;
     }
     if (processingExecutor != null) {
       processingExecutor.shutdownNow();
+      processingExecutor = null;
     }
   }
 
@@ -339,35 +396,69 @@ public class MicrophoneAndroid extends AbstractMicrophone {
     // Not needed on Android
   }
 
+  /** Applies chord engine changes off the caller's thread, one after the other. */
+  private final ExecutorService chordEngineLoader =
+      Executors.newSingleThreadExecutor(
+          r -> {
+            Thread t = new Thread(r, "chord-engine-loader");
+            t.setDaemon(true);
+            return t;
+          });
+
+  private volatile int requestedChordEngine = 0;
+  private volatile Harmonica requestedHarmonica;
+
+  /**
+   * Selects the chord engine. Basic Pitch is loaded in the background and only while chords are
+   * shown: loading reads the model and creates the ONNX session, which used to happen on the main
+   * thread during app start, and also when the chord display was off.
+   */
   @Override
   public void setChordEngine(int engineIndex, @NonNull Harmonica harmonica) {
+    requestedChordEngine = engineIndex;
+    requestedHarmonica = harmonica;
+    chordEngineLoader.execute(this::applyChordEngine);
+  }
+
+  @Override
+  public void setChordDetectionEnabled(boolean enabled) {
+    super.setChordDetectionEnabled(enabled);
+    chordEngineLoader.execute(this::applyChordEngine);
+  }
+
+  private void applyChordEngine() {
     LoggingContext.setComponent("MicrophoneAndroid");
-    if (engineIndex != 1) {
-      replaceChordTracker(null);
-      return;
+    try {
+      Harmonica harmonica = requestedHarmonica;
+      if (requestedChordEngine != 1 || !isChordDetectionEnabled() || harmonica == null) {
+        replaceChordTracker(null);
+        return;
+      }
+      MultiPitchChordTracker current = chordTracker.get();
+      if (current != null) {
+        // Same engine, new key/tuning: keep the loaded ONNX session.
+        current.setHarmonica(harmonica);
+        return;
+      }
+      MultiPitchEngine engine = MultiPitchEngine.createBasicPitch(harmonica);
+      if (engine.selectedEngine() != MultiPitchEngine.Engine.BASIC_PITCH) {
+        engine.close();
+        LoggingUtils.logWarning(
+            "Basic Pitch unavailable", "keeping the per-buffer ChordDetector for chord detection");
+        replaceChordTracker(null);
+        return;
+      }
+      replaceChordTracker(
+          new MultiPitchChordTracker(
+              engine,
+              SAMPLE_RATE,
+              MULTI_PITCH_WINDOW_SECONDS,
+              MULTI_PITCH_HOP_SECONDS,
+              MULTI_PITCH_MAX_AGE_SECONDS));
+      LoggingUtils.logDebug("Basic Pitch chord detection enabled");
+    } catch (RuntimeException e) {
+      LoggingUtils.logError("Chord engine could not be applied", e);
     }
-    MultiPitchChordTracker current = chordTracker.get();
-    if (current != null) {
-      // Same engine, new key/tuning: keep the loaded ONNX session.
-      current.setHarmonica(harmonica);
-      return;
-    }
-    MultiPitchEngine engine = MultiPitchEngine.createBasicPitch(harmonica);
-    if (engine.selectedEngine() != MultiPitchEngine.Engine.BASIC_PITCH) {
-      engine.close();
-      LoggingUtils.logWarning(
-          "Basic Pitch unavailable", "keeping the per-buffer ChordDetector for chord detection");
-      replaceChordTracker(null);
-      return;
-    }
-    replaceChordTracker(
-        new MultiPitchChordTracker(
-            engine,
-            SAMPLE_RATE,
-            MULTI_PITCH_WINDOW_SECONDS,
-            MULTI_PITCH_HOP_SECONDS,
-            MULTI_PITCH_MAX_AGE_SECONDS));
-    LoggingUtils.logDebug("Basic Pitch chord detection enabled");
   }
 
   private void replaceChordTracker(MultiPitchChordTracker tracker) {
@@ -430,7 +521,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
       // Latest Basic Pitch result (already thresholded by its post-processor).
       chordResult = tracker.latest();
     } else if (isChordDetectionEnabled()) {
-      chordResult = PitchDetector.detectChord(audioData, SAMPLE_RATE);
+      chordResult = PitchDetector.detectChord(chordWindow(audioData), SAMPLE_RATE);
     } else {
       // Create an empty chord detection result when chord detection is disabled
       chordResult = new ChordDetectionResult(List.of(), 0.0);
