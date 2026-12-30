@@ -1,7 +1,3 @@
-[submodule "external/onnxruntime"]
-	path = external/onnxruntime
-	url = https://github.com/microsoft/onnxruntime
-	shallow = true
 [submodule "external/ncnn"]
 	path = external/ncnn
 	url = https://github.com/Tencent/ncnn
