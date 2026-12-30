@@ -1,0 +1,71 @@
+name: Set up the native build (NCNN)
+description: >
+  Tools for the native NCNN library of the Basic Pitch chord engine, which Gradle builds from the
+  external/ncnn submodule: cmake and a C++ compiler for the machine itself (gradle/ncnn-host.gradle,
+  used by the tests of :base and by the desktop app) and, with android: 'true', the pinned Android
+  NDK and cmake (android/app/ncnn.gradle). The repository must be checked out with its submodules.
+
+inputs:
+  android:
+    description: "'true' for jobs that build or test :android"
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Check the NCNN sources
+      shell: bash
+      run: |
+        if [ ! -f external/ncnn/CMakeLists.txt ]; then
+          echo "::error::external/ncnn is empty; check out with 'submodules: true'"
+          exit 1
+        fi
+
+    - name: Host tools (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! command -v make >/dev/null; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential cmake
+        fi
+        cmake --version | head -1
+        g++ --version | head -1
+
+    - name: Host tools (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        command -v cmake >/dev/null || brew install cmake
+        cmake --version | head -1
+        c++ --version | head -1
+
+    # MSYS2 is part of the runner image (C:\msys64). gradle/ncnn-host.gradle takes cmake, make and
+    # the compiler from its MinGW folder, so the three fit together.
+    - name: Host tools (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-make mingw-w64-x86_64-cmake"
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        C:\msys64\mingw64\bin\g++.exe --version | Select-Object -First 1
+        C:\msys64\mingw64\bin\cmake.exe --version | Select-Object -First 1
+
+    # The versions android/app/build.gradle (ndkVersion) and android/app/ncnn.gradle
+    # (ncnnCmakeVersion) name: the library is byte-identical only with these, and F-Droid compares
+    # its build of a release with ours.
+    - name: Android NDK and cmake
+      if: inputs.android == 'true'
+      shell: bash
+      run: |
+        NDK_VERSION=28.0.13004108
+        CMAKE_VERSION=3.31.6
+        if [ ! -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ] || [ ! -x "$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake" ]; then
+          # Composite steps run with "bash -eo pipefail": "yes" ends with SIGPIPE once sdkmanager
+          # exits, which pipefail would turn into a failure. Check the result explicitly instead.
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
+          set -o pipefail
+        fi
+        test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" || { echo "::error::NDK $NDK_VERSION not installed"; exit 1; }
+        "$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake" --version | head -1

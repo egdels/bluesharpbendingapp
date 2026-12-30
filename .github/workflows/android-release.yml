@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # external/ncnn: the NCNN sources the native library is built from
+          submodules: true
 
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -54,8 +57,10 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Build ONNX Runtime for Android (Basic Pitch)
-        uses: ./.github/actions/build-onnxruntime-android
+      - name: Set up the native build (NCNN)
+        uses: ./.github/actions/setup-native-build
+        with:
+          android: 'true'
 
       - name: Decode Keystore
         run: |
@@ -85,6 +90,19 @@ jobs:
         run: |
           ls -la android/app/build/outputs/apk/release/
           echo "APK verification completed"
+
+      # The build fails without them; this shows in the log what went into the release, to compare
+      # with another build of the same tag (F-Droid's, or a local one).
+      - name: Verify the NCNN libraries in the APK
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            lib="lib/$abi/libbluesharp_ncnn.so"
+            if ! unzip -l android/app/build/outputs/apk/release/android-release.apk "$lib" > /dev/null; then
+              echo "::error::$lib is missing in the APK"
+              exit 1
+            fi
+            sha256sum "android/app/src/main/jniLibs/$abi/libbluesharp_ncnn.so"
+          done
 
       - name: Generate checksums
         run: |

@@ -15,6 +15,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        # external/ncnn: the NCNN sources the native library is built from
+        submodules: true
 
     - name: Set up JDK 21
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -30,8 +33,10 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build ONNX Runtime for Android (Basic Pitch)
-      uses: ./.github/actions/build-onnxruntime-android
+    - name: Set up the native build (NCNN)
+      uses: ./.github/actions/setup-native-build
+      with:
+        android: 'true'
 
     # Unsigned on purpose: the release key is only used by the tag-triggered release workflow, so
     # it is not exposed to every push and no release-signed build of an unreleased commit exists.
@@ -66,6 +71,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        # external/ncnn: the NCNN sources the native library is built from
+        submodules: true
 
     - name: Set up JDK 21
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -81,6 +89,9 @@ jobs:
     - name: Grant execute permission for gradlew
       if: runner.os != 'Windows'
       run: chmod +x gradlew
+
+    - name: Set up the native build (NCNN)
+      uses: ./.github/actions/setup-native-build
 
     - name: Build Desktop Installer with jpackage
       if: runner.os != 'Linux'

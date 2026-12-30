@@ -18,6 +18,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        # external/ncnn: the NCNN sources the native library is built from
+        submodules: true
 
     - name: Set up JDK 21
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -32,6 +35,11 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
+    - name: Set up the native build (NCNN)
+      uses: ./.github/actions/setup-native-build
+      with:
+        android: 'true'
 
     - name: Check code formatting (Spotless)
       run: ./gradlew spotlessCheck
