@@ -124,7 +124,13 @@ The build process for the desktop variants no longer requires platform-specific 
    ```bash
    git clone <repository-url>
    cd <repository-name>
+   git submodule update --init --depth 1 external/ncnn
    ```
+
+   The submodule holds the sources of [NCNN](https://github.com/Tencent/ncnn), the library that
+   runs the neural network of the Basic Pitch chord engine. The build compiles it, so it needs
+   `cmake` and a C++ compiler; the Android app also needs the Android SDK packages
+   `ndk;28.0.13004108` and `cmake;3.31.6`. Details: [docs/ncnn.md](docs/ncnn.md).
 
 3. Build the project using Gradle:
 
