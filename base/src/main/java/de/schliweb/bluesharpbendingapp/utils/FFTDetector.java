@@ -24,7 +24,6 @@
 package de.schliweb.bluesharpbendingapp.utils;
 
 import java.util.stream.IntStream;
-import org.apache.commons.math3.complex.Complex;
 
 /**
  * The FFTDetector class is a specialized pitch detection implementation using Fast Fourier
@@ -83,7 +82,7 @@ public class FFTDetector extends PitchDetector {
   @Override
   public PitchDetectionResult detectPitch(double[] audioData, int sampleRate) {
     int fftSize = Math.max(MIN_FFT_SIZE, nextPowerOfTwo(audioData.length));
-    Complex[] fftInput = prepareFFTInput(audioData, fftSize);
+    double[] fftInput = prepareFFTInput(audioData, fftSize);
     double[] fftOutput = performFFT(fftInput, fftSize);
 
     double[] magnitudeSpectrum = calculateMagnitudeSpectrum(fftOutput, fftSize);

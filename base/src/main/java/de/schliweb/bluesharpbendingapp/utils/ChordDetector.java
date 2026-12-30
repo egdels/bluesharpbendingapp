@@ -28,7 +28,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
-import org.apache.commons.math3.complex.Complex;
 
 /**
  * Implementation of a spectral-based algorithm for chord detection.
@@ -136,7 +135,7 @@ public class ChordDetector extends PitchDetector {
     int fftSize = Math.max(1024, nextPowerOfTwo(audioData.length));
     LoggingUtils.logDebug("FFT size", String.valueOf(fftSize));
 
-    Complex[] complexInput = prepareFFTInput(audioData, fftSize);
+    double[] complexInput = prepareFFTInput(audioData, fftSize);
     double[] fftOutput = performFFT(complexInput, fftSize);
 
     double[] magnitudeSpectrum = calculateMagnitudeSpectrum(fftOutput, fftSize);

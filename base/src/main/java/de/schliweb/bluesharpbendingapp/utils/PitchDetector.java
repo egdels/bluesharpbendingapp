@@ -27,10 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
-import org.apache.commons.math3.complex.Complex;
-import org.apache.commons.math3.transform.DftNormalization;
-import org.apache.commons.math3.transform.FastFourierTransformer;
-import org.apache.commons.math3.transform.TransformType;
 
 /**
  * The PitchDetector class provides functionality for analyzing audio data and detecting pitch and
@@ -361,45 +357,35 @@ public abstract class PitchDetector {
    * the array is zero-padded.
    *
    * @param audioData The array of real-valued audio signal data.
-   * @param fftSize The size of the FFT to be performed; determines the size of the returned complex
-   *     array.
-   * @return An array of complex numbers, representing the weighted and zero-padded audio data,
-   *     prepared for FFT.
+   * @param fftSize The size of the FFT to be performed; the length of the returned array.
+   * @return The weighted and zero-padded audio data, prepared for FFT.
    */
-  protected static Complex[] prepareFFTInput(double[] audioData, int fftSize) {
-    Complex[] complexInput = new Complex[fftSize];
-
-    for (int i = 0; i < fftSize; i++) {
-      if (i < audioData.length) {
-        complexInput[i] = new Complex(audioData[i] * hannWindow(i, audioData.length), 0);
-      } else {
-        complexInput[i] = new Complex(0, 0);
-      }
+  protected static double[] prepareFFTInput(double[] audioData, int fftSize) {
+    double[] input = new double[fftSize];
+    int count = Math.min(audioData.length, fftSize);
+    for (int i = 0; i < count; i++) {
+      input[i] = audioData[i] * hannWindow(i, audioData.length);
     }
-
-    return complexInput;
+    return input;
   }
 
   /**
-   * Performs a Fast Fourier Transform (FFT) on the given complex input data and converts the result
-   * into an interleaved array of real and imaginary values.
+   * Performs a Fast Fourier Transform (FFT) on the given input and returns the result as an
+   * interleaved array of real and imaginary values.
    *
-   * @param complexInput an array of Complex numbers representing the input signal for the FFT
-   *     operation
+   * @param input the real-valued input signal of length {@code fftSize}, a power of two
    * @param fftSize the size of the FFT to be performed
    * @return an array of double values of size 2 * fftSize, where each pair of consecutive values
    *     represents the real and imaginary parts of the FFT result
    */
-  protected static double[] performFFT(Complex[] complexInput, int fftSize) {
-    // Perform FFT using Commons Math
-    FastFourierTransformer transformer = new FastFourierTransformer(DftNormalization.STANDARD);
-    Complex[] result = transformer.transform(complexInput, TransformType.FORWARD);
-
-    // Convert result to format expected by rest of code
+  protected static double[] performFFT(double[] input, int fftSize) {
+    double[] re = input.clone();
+    double[] im = new double[fftSize];
+    Fft.forward(re, im);
     double[] fftOutput = new double[fftSize * 2];
     for (int i = 0; i < fftSize; i++) {
-      fftOutput[i * 2] = result[i].getReal();
-      fftOutput[i * 2 + 1] = result[i].getImaginary();
+      fftOutput[i * 2] = re[i];
+      fftOutput[i * 2 + 1] = im[i];
     }
     return fftOutput;
   }
