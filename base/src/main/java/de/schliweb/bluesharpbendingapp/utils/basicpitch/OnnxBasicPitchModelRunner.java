@@ -127,7 +127,14 @@ public final class OnnxBasicPitchModelRunner implements BasicPitchModelRunner, A
    * @throws IllegalArgumentException if {@code modelPath} is {@code null}
    */
   public OnnxBasicPitchModelRunner(Path modelPath) throws OrtException {
-    this(modelPath, new OrtSession.SessionOptions());
+    if (modelPath == null) {
+      throw new IllegalArgumentException("modelPath must not be null");
+    }
+    this.environment = environmentWithoutTelemetry();
+    // The options are a native object; the session keeps its own copy.
+    try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+      this.session = environment.createSession(modelPath.toString(), options);
+    }
   }
 
   /**
@@ -160,7 +167,14 @@ public final class OnnxBasicPitchModelRunner implements BasicPitchModelRunner, A
    * @throws IllegalArgumentException if {@code modelBytes} is {@code null} or empty
    */
   public OnnxBasicPitchModelRunner(byte[] modelBytes) throws OrtException {
-    this(modelBytes, new OrtSession.SessionOptions());
+    if (modelBytes == null || modelBytes.length == 0) {
+      throw new IllegalArgumentException("modelBytes must not be null or empty");
+    }
+    this.environment = environmentWithoutTelemetry();
+    // The options are a native object; the session keeps its own copy.
+    try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+      this.session = environment.createSession(modelBytes, options);
+    }
   }
 
   /**
@@ -195,7 +209,9 @@ public final class OnnxBasicPitchModelRunner implements BasicPitchModelRunner, A
    */
   public static OnnxBasicPitchModelRunner fromResource(String resourcePath)
       throws OrtException, IOException {
-    return fromResource(resourcePath, new OrtSession.SessionOptions());
+    try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+      return fromResource(resourcePath, options);
+    }
   }
 
   /**
