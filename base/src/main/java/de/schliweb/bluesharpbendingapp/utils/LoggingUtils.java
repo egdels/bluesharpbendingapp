@@ -23,9 +23,6 @@
  */
 package de.schliweb.bluesharpbendingapp.utils;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 /**
  * Utility class for standardized logging with appropriate log levels.
  *
@@ -75,25 +72,13 @@ import org.slf4j.LoggerFactory;
  * </pre>
  */
 public class LoggingUtils {
-  // Default logger instance
-  private static Logger log = LoggerFactory.getLogger(LoggingUtils.class);
-
-  /**
-   * Sets the logger instance for testing purposes. This method should only be used in test code.
-   *
-   * @param logger the logger to use
-   */
-  static void setLogger(Logger logger) {
-    log = logger;
-  }
-
   /**
    * Logs application startup events.
    *
    * @param component the component that is starting up
    */
   public static void logAppStartup(String component) {
-    log.info("Application starting: {}", component);
+    LogBackend.current().log(LogBackend.Level.INFO, "Application starting: {}", component);
   }
 
   /**
@@ -102,7 +87,7 @@ public class LoggingUtils {
    * @param component the component that is shutting down
    */
   public static void logAppShutdown(String component) {
-    log.info("Application shutting down: {}", component);
+    LogBackend.current().log(LogBackend.Level.INFO, "Application shutting down: {}", component);
   }
 
   /**
@@ -111,7 +96,7 @@ public class LoggingUtils {
    * @param component the component being initialized
    */
   public static void logInitializing(String component) {
-    log.info("Initializing: {}", component);
+    LogBackend.current().log(LogBackend.Level.INFO, "Initializing: {}", component);
   }
 
   /**
@@ -120,7 +105,7 @@ public class LoggingUtils {
    * @param component the component that was initialized
    */
   public static void logInitialized(String component) {
-    log.info("Initialized successfully: {}", component);
+    LogBackend.current().log(LogBackend.Level.INFO, "Initialized successfully: {}", component);
   }
 
   /**
@@ -130,7 +115,7 @@ public class LoggingUtils {
    * @param details additional details about the action
    */
   public static void logUserAction(String action, String details) {
-    log.info("User action - {}: {}", action, details);
+    LogBackend.current().log(LogBackend.Level.INFO, "User action - {}: {}", action, details);
   }
 
   /**
@@ -139,7 +124,7 @@ public class LoggingUtils {
    * @param operation the operation being started
    */
   public static void logOperationStarted(String operation) {
-    log.info("Started: {}", operation);
+    LogBackend.current().log(LogBackend.Level.INFO, "Started: {}", operation);
   }
 
   /**
@@ -148,7 +133,7 @@ public class LoggingUtils {
    * @param operation the operation that was completed
    */
   public static void logOperationCompleted(String operation) {
-    log.info("Completed successfully: {}", operation);
+    LogBackend.current().log(LogBackend.Level.INFO, "Completed successfully: {}", operation);
   }
 
   /**
@@ -158,7 +143,7 @@ public class LoggingUtils {
    * @param details additional details about the event
    */
   public static void logAudioProcessing(String event, String details) {
-    log.debug("Audio processing - {}: {}", event, details);
+    LogBackend.current().log(LogBackend.Level.DEBUG, "Audio processing - {}: {}", event, details);
   }
 
   /**
@@ -168,7 +153,7 @@ public class LoggingUtils {
    * @param details additional details for debugging
    */
   public static void logDebug(String message, String details) {
-    log.debug("{}: {}", message, details);
+    LogBackend.current().log(LogBackend.Level.DEBUG, "{}: {}", message, details);
   }
 
   /**
@@ -177,7 +162,7 @@ public class LoggingUtils {
    * @param message the debug message
    */
   public static void logDebug(String message) {
-    log.debug(message);
+    LogBackend.current().log(LogBackend.Level.DEBUG, message);
   }
 
   /**
@@ -187,7 +172,7 @@ public class LoggingUtils {
    * @param reason the reason for the warning
    */
   public static void logWarning(String warning, String reason) {
-    log.warn("{}: {}", warning, reason);
+    LogBackend.current().log(LogBackend.Level.WARN, "{}: {}", warning, reason);
   }
 
   /**
@@ -196,7 +181,7 @@ public class LoggingUtils {
    * @param warning the warning message
    */
   public static void logWarning(String warning) {
-    log.warn(warning);
+    LogBackend.current().log(LogBackend.Level.WARN, warning);
   }
 
   /**
@@ -206,7 +191,7 @@ public class LoggingUtils {
    * @param reason the reason for the error
    */
   public static void logError(String error, String reason) {
-    log.error("{}: {}", error, reason);
+    LogBackend.current().log(LogBackend.Level.ERROR, "{}: {}", error, reason);
   }
 
   /**
@@ -216,7 +201,8 @@ public class LoggingUtils {
    * @param exception the exception that caused the error
    */
   public static void logError(String error, Throwable exception) {
-    log.error("{}: {}", error, exception.getMessage(), exception);
+    LogBackend.current()
+        .log(LogBackend.Level.ERROR, "{}: {}", error, exception.getMessage(), exception);
   }
 
   /**
@@ -225,7 +211,7 @@ public class LoggingUtils {
    * @param error the error message
    */
   public static void logError(String error) {
-    log.error(error);
+    LogBackend.current().log(LogBackend.Level.ERROR, error);
   }
 
   /**
@@ -235,7 +221,7 @@ public class LoggingUtils {
    * @param reason the reason for the fatal error
    */
   public static void logFatal(String error, String reason) {
-    log.error("FATAL - {}: {}", error, reason);
+    LogBackend.current().log(LogBackend.Level.ERROR, "FATAL - {}: {}", error, reason);
   }
 
   /**
@@ -245,7 +231,8 @@ public class LoggingUtils {
    * @param exception the exception that caused the fatal error
    */
   public static void logFatal(String error, Throwable exception) {
-    log.error("FATAL - {}: {}", error, exception.getMessage(), exception);
+    LogBackend.current()
+        .log(LogBackend.Level.ERROR, "FATAL - {}: {}", error, exception.getMessage(), exception);
   }
 
   /**
@@ -256,7 +243,9 @@ public class LoggingUtils {
    * @param value the new value of the setting
    */
   public static void logConfigChange(String component, String setting, String value) {
-    log.info("Configuration change - {} - {}: {}", component, setting, value);
+    LogBackend.current()
+        .log(
+            LogBackend.Level.INFO, "Configuration change - {} - {}: {}", component, setting, value);
   }
 
   /**
@@ -266,6 +255,7 @@ public class LoggingUtils {
    * @param duration the duration of the operation in milliseconds
    */
   public static void logPerformance(String operation, long duration) {
-    log.debug("Performance - {}: {} ms", operation, duration);
+    LogBackend.current()
+        .log(LogBackend.Level.DEBUG, "Performance - {}: {} ms", operation, duration);
   }
 }

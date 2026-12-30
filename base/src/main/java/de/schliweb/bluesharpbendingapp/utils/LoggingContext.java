@@ -26,7 +26,6 @@ package de.schliweb.bluesharpbendingapp.utils;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.slf4j.MDC;
 
 /**
  * Utility class for structured logging with SLF4J MDC (Mapped Diagnostic Context).
@@ -69,7 +68,7 @@ public class LoggingContext {
    */
   public static void put(String key, String value) {
     if (key != null && value != null) {
-      MDC.put(key, value);
+      LogBackend.current().put(key, value);
     }
   }
 
@@ -80,13 +79,13 @@ public class LoggingContext {
    */
   public static void remove(String key) {
     if (key != null) {
-      MDC.remove(key);
+      LogBackend.current().remove(key);
     }
   }
 
   /** Clears all entries from the MDC. */
   public static void clear() {
-    MDC.clear();
+    LogBackend.current().clear();
   }
 
   /**
@@ -209,7 +208,7 @@ public class LoggingContext {
    * @return the current request ID, or null if not set
    */
   public static String getRequestId() {
-    return MDC.get(REQUEST_ID);
+    return LogBackend.current().get(REQUEST_ID);
   }
 
   /**
@@ -218,7 +217,7 @@ public class LoggingContext {
    * @return the current component name, or null if not set
    */
   public static String getComponent() {
-    return MDC.get(COMPONENT);
+    return LogBackend.current().get(COMPONENT);
   }
 
   /**
@@ -227,7 +226,7 @@ public class LoggingContext {
    * @return the current operation name, or null if not set
    */
   public static String getOperation() {
-    return MDC.get(OPERATION);
+    return LogBackend.current().get(OPERATION);
   }
 
   /**
@@ -236,7 +235,7 @@ public class LoggingContext {
    * @return the current user ID, or null if not set
    */
   public static String getUserId() {
-    return MDC.get(USER_ID);
+    return LogBackend.current().get(USER_ID);
   }
 
   /**
@@ -245,6 +244,6 @@ public class LoggingContext {
    * @return the current session ID, or null if not set
    */
   public static String getSessionId() {
-    return MDC.get(SESSION_ID);
+    return LogBackend.current().get(SESSION_ID);
   }
 }

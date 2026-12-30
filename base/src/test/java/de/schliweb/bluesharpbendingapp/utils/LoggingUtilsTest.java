@@ -53,7 +53,7 @@ class LoggingUtilsTest {
     mockLogger = mock(Logger.class);
 
     // Use the setLogger method to inject our mock logger
-    LoggingUtils.setLogger(mockLogger);
+    Slf4jLogBackend.setLogger(mockLogger);
   }
 
   @Test
