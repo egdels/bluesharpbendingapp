@@ -24,6 +24,8 @@
  *
  */
 -->
+<!-- Every action pops back to the harp view first, so the back stack is never deeper than
+     harp view + one screen, however often the menu is used. -->
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
             xmlns:app="http://schemas.android.com/apk/res-auto"
             xmlns:tools="http://schemas.android.com/tools"
@@ -37,18 +39,26 @@
 
         <action
                 android:id="@+id/action_to_HarpFragment"
-                app:destination="@id/HarpFragment"/>
+                app:destination="@id/HarpFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_SettingsFragment"
-                app:destination="@id/SettingsFragment"/>
+                app:destination="@id/SettingsFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_AboutFragment"
-                app:destination="@id/AboutFragment"/>
+                app:destination="@id/AboutFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
         <action
                 android:id="@+id/action_to_TrainingFragment"
-                app:destination="@id/TrainingFragment"/>
+                app:destination="@id/TrainingFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
     </fragment>
     <fragment
             android:id="@+id/SettingsFragment"
@@ -58,18 +68,26 @@
 
         <action
                 android:id="@+id/action_to_HarpFragment"
-                app:destination="@id/HarpFragment"/>
+                app:destination="@id/HarpFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_SettingsFragment"
-                app:destination="@id/SettingsFragment"/>
+                app:destination="@id/SettingsFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_AboutFragment"
-                app:destination="@id/AboutFragment"/>
+                app:destination="@id/AboutFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
         <action
                 android:id="@+id/action_to_TrainingFragment"
-                app:destination="@id/TrainingFragment"/>
+                app:destination="@id/TrainingFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
     </fragment>
     <fragment
             android:id="@+id/AboutFragment"
@@ -79,18 +97,26 @@
 
         <action
                 android:id="@+id/action_to_HarpFragment"
-                app:destination="@id/HarpFragment"/>
+                app:destination="@id/HarpFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_SettingsFragment"
-                app:destination="@id/SettingsFragment"/>
+                app:destination="@id/SettingsFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_AboutFragment"
-                app:destination="@id/AboutFragment"/>
+                app:destination="@id/AboutFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
         <action
                 android:id="@+id/action_to_TrainingFragment"
-                app:destination="@id/TrainingFragment"/>
+                app:destination="@id/TrainingFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
     </fragment>
     <fragment
             android:id="@+id/TrainingFragment"
@@ -100,18 +126,26 @@
 
         <action
                 android:id="@+id/action_to_HarpFragment"
-                app:destination="@id/HarpFragment"/>
+                app:destination="@id/HarpFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_SettingsFragment"
-                app:destination="@id/SettingsFragment"/>
+                app:destination="@id/SettingsFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_AboutFragment"
-                app:destination="@id/AboutFragment"/>
+                app:destination="@id/AboutFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
 
         <action
                 android:id="@+id/action_to_TrainingFragment"
-                app:destination="@id/TrainingFragment"/>
+                app:destination="@id/TrainingFragment"
+                app:popUpTo="@id/HarpFragment"
+                app:launchSingleTop="true"/>
     </fragment>
 </navigation>
