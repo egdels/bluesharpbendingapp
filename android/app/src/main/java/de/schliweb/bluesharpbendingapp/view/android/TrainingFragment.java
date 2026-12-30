@@ -27,6 +27,8 @@ package de.schliweb.bluesharpbendingapp.view.android;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -45,6 +47,7 @@ import de.schliweb.bluesharpbendingapp.controller.TrainingViewHandler;
 import de.schliweb.bluesharpbendingapp.databinding.FragmentTrainingBinding;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
 import de.schliweb.bluesharpbendingapp.view.TrainingView;
+import java.util.function.IntConsumer;
 import lombok.Setter;
 
 /**
@@ -78,6 +81,11 @@ public class TrainingFragment extends Fragment implements TrainingView, Fragment
    */
   @Setter TrainingViewHandler trainingViewHandler;
 
+  /** Whether the training is running, as last reported by the training container. */
+  private boolean running = false;
+
+  private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
   @Override
   @Nullable
   public View onCreateView(
@@ -103,61 +111,33 @@ public class TrainingFragment extends Fragment implements TrainingView, Fragment
         new ViewModelProvider(requireActivity()).get(FragmentViewModel.class);
     viewModel.selectFragmentView(this);
 
-    binding.trainingStartButton.setOnClickListener(v -> toggleButton());
+    binding.trainingStartButton.setOnClickListener(v -> onStartStopClicked());
   }
 
   @Override
   public void setTrainings(@Nullable String[] trainings) {
-    Spinner spinner = binding.trainingTrainingsList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, trainings);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            trainingViewHandler.handleTrainingSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.trainingTrainingsList,
+        trainings,
+        i -> trainingViewHandler.handleTrainingSelection(i));
   }
 
   @Override
   public void setPrecisions(@NonNull String[] precisions) {
-    Spinner spinner = binding.trainingPrecisionList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, precisions);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            trainingViewHandler.handlePrecisionSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.trainingPrecisionList,
+        precisions,
+        i -> trainingViewHandler.handlePrecisionSelection(i));
   }
 
   @Override
   public void setSelectedTraining(int i) {
-    Spinner spinner = binding.trainingTrainingsList;
-    spinner.setSelection(i);
+    select(binding.trainingTrainingsList, i);
   }
 
   @Override
   public void setSelectedPrecision(int i) {
-    Spinner spinner = binding.trainingPrecisionList;
-    spinner.setSelection(i);
+    select(binding.trainingPrecisionList, i);
   }
 
   @Override
@@ -168,6 +148,14 @@ public class TrainingFragment extends Fragment implements TrainingView, Fragment
 
   @Override
   public void initTrainingContainer(@NonNull TrainingContainer trainingContainer) {
+    // Also called from the training timer thread, after a note was hit.
+    runOnUiThread(() -> showTrainingContainer(trainingContainer));
+  }
+
+  private void showTrainingContainer(TrainingContainer trainingContainer) {
+    if (binding == null) {
+      return; // the view was left meanwhile
+    }
     TextView textView = binding.trainingNote;
     // Set auto-size with min and max text sizes to ensure readability
     textView.setAutoSizeTextTypeUniformWithConfiguration(
@@ -180,24 +168,88 @@ public class TrainingFragment extends Fragment implements TrainingView, Fragment
     LayerDrawable layout = (LayerDrawable) textView.getBackground();
     GradientDrawable line = (GradientDrawable) layout.getDrawable(1);
     line.setAlpha(0); // hide line
+
     binding.progressBar.setProgress(trainingContainer.getProgress());
     String noteName =
         trainingContainer.getActualNoteName() != null ? trainingContainer.getActualNoteName() : "";
     TrainingViewNoteElementAndroid.getInstance(textView).setNoteName(noteName);
     TrainingViewNoteElementAndroid.getInstance(textView).clear();
+    showRunning(trainingContainer.isRunning());
   }
 
+  /**
+   * Called when the training has completed: the button offers "Start" again. The training itself is
+   * already stopped.
+   */
   @Override
   public void toggleButton() {
-    String buttonText = binding.trainingStartButton.getText().toString();
-    if (buttonText.equals(getString(R.string.training_start_button))) {
-      trainingViewHandler.handleTrainingStart();
-      binding.trainingStartButton.setText(R.string.training_stop_button);
-    }
-    if (buttonText.equals(getString(R.string.training_stop_button))) {
+    runOnUiThread(() -> showRunning(false));
+  }
+
+  /**
+   * Starts or stops the training. Which of the two is decided by the state of the training, not by
+   * the text of the button: the text is back at "Start" whenever the view is rebuilt, also while a
+   * training is running.
+   */
+  private void onStartStopClicked() {
+    if (running) {
       trainingViewHandler.handleTrainingStop();
-      binding.trainingStartButton.setText(R.string.training_start_button);
+      showRunning(false);
+    } else {
+      // Starting initializes the training container, which shows the running state.
+      trainingViewHandler.handleTrainingStart();
     }
+  }
+
+  private void showRunning(boolean running) {
+    this.running = running;
+    if (binding != null) {
+      binding.trainingStartButton.setText(
+          running ? R.string.training_stop_button : R.string.training_start_button);
+    }
+  }
+
+  private void runOnUiThread(Runnable action) {
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      action.run();
+    } else {
+      mainHandler.post(action);
+    }
+  }
+
+  /**
+   * Fills a spinner and reports to the handler what the user selects in it. A spinner also reports
+   * the selection it gets on its first layout; passed on, that replaced a running training by a new
+   * one every time the view was opened. Only a position that differs from the one last set by
+   * {@link #select} or reported here is passed on.
+   */
+  private void bindSpinner(Spinner spinner, String[] items, IntConsumer handler) {
+    ArrayAdapter<String> adapter =
+        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, items);
+    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
+    spinner.setAdapter(adapter);
+    spinner.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            if (parent.getTag() instanceof Integer known && known == position) {
+              return;
+            }
+            parent.setTag(position);
+            handler.accept(position);
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {
+            // no need
+          }
+        });
+  }
+
+  /** Shows the given position in the spinner without reporting it to the handler. */
+  private static void select(Spinner spinner, int position) {
+    spinner.setTag(position);
+    spinner.setSelection(position);
   }
 
   @Override
