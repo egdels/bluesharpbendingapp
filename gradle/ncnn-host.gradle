@@ -1,0 +1,130 @@
+/*
+ * Builds the NCNN library for the machine the build runs on: NCNN (the git submodule
+ * external/ncnn, the same sources the Android app builds) linked statically with the JNI bridge
+ * (native/ncnn-bridge) into one shared library, which NcnnNet (module :base) loads to run the
+ * Basic Pitch model. The cmake project is native/ncnn-host/CMakeLists.txt.
+ *
+ * Applied by :base. Its tests load the library through the system property
+ * "bluesharp.ncnn.library"; :desktop puts it into its jar (see desktop/build.gradle).
+ *
+ * Needs cmake and a C++ compiler on the host: the Xcode command line tools on macOS,
+ * build-essential on Linux, the MinGW toolchain on Windows (PATH or MSYS2).
+ */
+
+def os = org.gradle.internal.os.OperatingSystem.current()
+def exeSuffix = os.isWindows() ? '.exe' : ''
+
+def ncnnSrcDir = file("$rootDir/external/ncnn")
+def ncnnBridgeDir = file("$rootDir/native/ncnn-bridge")
+def ncnnProjectDir = file("$rootDir/native/ncnn-host")
+def ncnnBuildDir = layout.buildDirectory.dir('ncnn-build').get().asFile
+def ncnnOutDir = layout.buildDirectory.dir('native-ncnn').get().asFile
+def ncnnLibName = System.mapLibraryName('bluesharp_ncnn')
+def ncnnLibFile = new File(ncnnOutDir, ncnnLibName)
+def javaHome = System.getProperty('java.home')
+
+// Read by the test tasks below and by desktop/build.gradle, which puts the library into the jar.
+project.ext.ncnnHostLib = ncnnLibFile
+project.ext.ncnnHostLibName = ncnnLibName
+
+// Where the tools are: on Windows an MSYS2 install (-Pmsys2.root=<dir>, MSYS2_ROOT or
+// C:\msys64), and PATH.
+def pathDirs = (System.getenv('PATH') ?: '').split(java.util.regex.Pattern.quote(File.pathSeparator))
+        .findAll { it }.collect { new File(it) }
+def msys2Dirs = !os.isWindows() ? [] :
+        [findProperty('msys2.root'), System.getenv('MSYS2_ROOT'), 'C:\\msys64']
+                .findAll { it }.collect { file(it.toString()) }
+                .collectMany { [new File(it, 'mingw64/bin'), new File(it, 'usr/bin')] }
+def findTool = { String name ->
+    // MSYS2 first: cmake, make and the compiler then come from one installation, not from
+    // whichever of them happens to be on PATH as well.
+    (msys2Dirs + pathDirs).collect { new File(it, name + exeSuffix) }.find { it.isFile() }
+}
+def needTool = { String name ->
+    def tool = findTool(name)
+    if (tool == null) {
+        def where = os.isWindows()
+                ? "Install MSYS2 (https://www.msys2.org) with 'pacman -S mingw-w64-x86_64-toolchain " +
+                        "mingw-w64-x86_64-cmake', or put it on PATH."
+                : (os.isMacOsX()
+                        ? 'Install the Xcode command line tools and cmake (for example with Homebrew).'
+                        : 'Install build-essential and cmake.')
+        throw new GradleException("'${name}' was not found; the NCNN library (Basic Pitch) needs it. ${where}")
+    }
+    tool
+}
+
+def runNcnnTool = { List<String> cmd, File workDir ->
+    def pb = new ProcessBuilder(cmd.collect { it.toString() })
+    pb.directory(workDir)
+    if (msys2Dirs) {
+        // The compiler finds its own parts (cc1plus, as, ld) through PATH.
+        def env = pb.environment()
+        def path = (msys2Dirs*.absolutePath + [System.getenv('PATH') ?: '']).join(File.pathSeparator)
+        env.keySet().removeAll { it.equalsIgnoreCase('PATH') }
+        env.put('PATH', path)
+    }
+    pb.redirectErrorStream(true)
+    Process proc = pb.start()
+    // Only what went wrong is worth showing: the compiler's own warnings about NCNN fill pages.
+    def output = new StringBuilder()
+    proc.inputStream.eachLine { output.append(it).append('\n') }
+    int exitCode = proc.waitFor()
+    if (exitCode != 0) {
+        logger.error(output.toString())
+        throw new GradleException("Command failed (${exitCode}): ${cmd.join(' ')}")
+    }
+}
+
+tasks.register('buildNcnnHost') {
+    inputs.files(fileTree(ncnnSrcDir) {
+        include 'CMakeLists.txt', 'cmake/**', 'src/**'
+    }).withPropertyName('ncnnSources').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(ncnnBridgeDir).withPropertyName('ncnnBridge')
+    inputs.dir(ncnnProjectDir).withPropertyName('ncnnProject')
+    inputs.property('javaHome', javaHome)
+    outputs.file(ncnnLibFile)
+
+    doLast {
+        if (!new File(ncnnSrcDir, 'CMakeLists.txt').isFile()) {
+            throw new GradleException("${ncnnSrcDir} is empty; run 'git submodule update --init --depth 1 external/ncnn'")
+        }
+        def cmake = needTool('cmake')
+        delete ncnnBuildDir
+        ncnnBuildDir.mkdirs()
+        def configure = [cmake.absolutePath, '-S', ncnnProjectDir.absolutePath, '-B', ncnnBuildDir.absolutePath,
+                         '-DCMAKE_BUILD_TYPE=Release',
+                         "-DJAVA_HOME_DIR=${javaHome.replace('\\', '/')}".toString()]
+        if (os.isWindows()) {
+            configure += ['-G', 'MinGW Makefiles',
+                          "-DCMAKE_MAKE_PROGRAM=${needTool('mingw32-make').absolutePath.replace('\\', '/')}".toString(),
+                          "-DCMAKE_CXX_COMPILER=${needTool('g++').absolutePath.replace('\\', '/')}".toString()]
+        } else {
+            configure += ['-G', 'Unix Makefiles']
+            if (os.isMacOsX()) {
+                // For the processor of the JVM that runs the build, like the Java runtime jpackage
+                // bundles.
+                def arm = System.getProperty('os.arch') in ['aarch64', 'arm64']
+                configure += ["-DCMAKE_OSX_ARCHITECTURES=${arm ? 'arm64' : 'x86_64'}".toString(),
+                              "-DCMAKE_OSX_DEPLOYMENT_TARGET=${arm ? '11.0' : '10.15'}".toString()]
+            }
+        }
+        runNcnnTool(configure, ncnnBuildDir)
+        runNcnnTool([cmake.absolutePath, '--build', ncnnBuildDir.absolutePath,
+                     '--target', 'bluesharp_ncnn', '--parallel', '4'], ncnnBuildDir)
+
+        def built = new File(ncnnBuildDir, ncnnLibName)
+        if (!built.isFile()) {
+            throw new GradleException("The NCNN build did not produce ${built}")
+        }
+        ncnnOutDir.mkdirs()
+        ncnnLibFile.bytes = built.bytes
+        delete ncnnBuildDir
+    }
+}
+
+// Every test task of this project can run the real model.
+tasks.withType(Test).configureEach {
+    dependsOn 'buildNcnnHost'
+    systemProperty 'bluesharp.ncnn.library', ncnnLibFile.absolutePath
+}
