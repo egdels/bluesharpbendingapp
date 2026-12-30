@@ -47,7 +47,7 @@ public abstract class AbstractMicrophone implements Microphone {
    * levels defined in the system or application. It influences the internal processing and
    * validation mechanisms of the microphone's operations.
    */
-  protected double confidence = 0.95;
+  protected volatile double confidence = 0.95;
 
   /**
    * Represents the confidence level used by the microphone specifically for chord detection.
@@ -61,7 +61,7 @@ public abstract class AbstractMicrophone implements Microphone {
    * confidence levels defined in the system or application. It influences the internal processing
    * and validation mechanisms of the microphone's chord detection operations.
    */
-  protected double chordConfidence = 0.8;
+  protected volatile double chordConfidence = 0.8;
 
   /**
    * Indicates whether chord detection is enabled for the microphone.
@@ -71,7 +71,7 @@ public abstract class AbstractMicrophone implements Microphone {
    *
    * <p>The default value is false, meaning chord detection is disabled by default.
    */
-  protected boolean chordDetectionEnabled = false;
+  protected volatile boolean chordDetectionEnabled = false;
 
   /**
    * Represents the algorithm used by the microphone for audio processing.
@@ -83,7 +83,8 @@ public abstract class AbstractMicrophone implements Microphone {
    * <p>This variable is private to ensure encapsulation, and modifications should be made using the
    * setter methods provided by the AbstractMicrophone or its subclasses.
    */
-  private String algorithm = "MPM"; // Default algorithm, see MainModel.storedAlgorithmIndex
+  private volatile String algorithm =
+      "MPM"; // Default algorithm, see MainModel.storedAlgorithmIndex
 
   /**
    * Retrieves a list of supported algorithms for audio processing.

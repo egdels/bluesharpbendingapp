@@ -49,6 +49,9 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
   private final TrainingFrequencyHandler trainingFrequencyHandler;
   private final FrequencySmoother frequencySmoother = new FrequencySmoother();
 
+  /** Whether the microphone was opened through this controller and not closed since. */
+  private volatile boolean opened = false;
+
   /**
    * Constructs a new MicrophoneController with the specified dependencies.
    *
@@ -103,6 +106,7 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
   public void open() {
     LoggingContext.setComponent("MicrophoneController");
     LoggingUtils.logOperationStarted("Microphone opening");
+    opened = true;
     microphone.open();
     LoggingUtils.logOperationCompleted("Microphone opening");
   }
@@ -111,6 +115,7 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
   public void close() {
     LoggingContext.setComponent("MicrophoneController");
     LoggingUtils.logOperationStarted("Microphone closing");
+    opened = false;
     microphone.close();
     LoggingUtils.logOperationCompleted("Microphone closing");
   }
@@ -124,14 +129,21 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
     this.model.setStoredAlgorithmIndex(algorithmIndex);
     this.model.setSelectedAlgorithmIndex(algorithmIndex);
 
-    LoggingUtils.logDebug("Closing the current microphone");
-    microphone.close();
+    // Restart only a running microphone: a selection made while it is closed (app in the
+    // background, no permission) must not start recording.
+    boolean wasOpen = opened;
+    if (wasOpen) {
+      LoggingUtils.logDebug("Closing the current microphone");
+      microphone.close();
+    }
 
     LoggingUtils.logDebug("Setting new algorithm index on the microphone");
     microphone.setAlgorithm(algorithmIndex);
 
-    LoggingUtils.logDebug("Opening the microphone with the new algorithm");
-    microphone.open();
+    if (wasOpen) {
+      LoggingUtils.logDebug("Opening the microphone with the new algorithm");
+      microphone.open();
+    }
 
     LoggingUtils.logDebug("Storing updated model");
     long startTime = System.currentTimeMillis();
@@ -151,14 +163,19 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
     this.model.setStoredMicrophoneIndex(microphoneIndex);
     this.model.setSelectedMicrophoneIndex(microphoneIndex);
 
-    LoggingUtils.logDebug("Closing the current microphone");
-    microphone.close();
+    boolean wasOpen = opened;
+    if (wasOpen) {
+      LoggingUtils.logDebug("Closing the current microphone");
+      microphone.close();
+    }
 
     LoggingUtils.logDebug("Setting new microphone index");
     microphone.setName(microphoneIndex);
 
-    LoggingUtils.logDebug("Opening the microphone with the new configuration");
-    microphone.open();
+    if (wasOpen) {
+      LoggingUtils.logDebug("Opening the microphone with the new configuration");
+      microphone.open();
+    }
 
     LoggingUtils.logDebug("Storing updated model");
     long startTime = System.currentTimeMillis();
@@ -382,7 +399,10 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
   private void updateMicrophoneSettingsViewFrequency(double frequency) {
     if (window.isMicrophoneSettingsViewActive()) {
       MicrophoneSettingsView microphoneSettingsView = window.getMicrophoneSettingsView();
-      microphoneSettingsView.setFrequency(frequency);
+      // Called on the audio thread: the UI thread may have left the settings view meanwhile.
+      if (microphoneSettingsView != null) {
+        microphoneSettingsView.setFrequency(frequency);
+      }
     }
   }
 
@@ -394,7 +414,9 @@ public class MicrophoneController implements MicrophoneHandler, MicrophoneSettin
   private void updateMicrophoneSettingsViewVolume(double volume) {
     if (window.isMicrophoneSettingsViewActive()) {
       MicrophoneSettingsView microphoneSettingsView = window.getMicrophoneSettingsView();
-      microphoneSettingsView.setVolume(volume);
+      if (microphoneSettingsView != null) {
+        microphoneSettingsView.setVolume(volume);
+      }
     }
   }
 

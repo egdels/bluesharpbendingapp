@@ -133,6 +133,8 @@ class MicrophoneControllerTest {
   void testHandleAlgorithmSelectionUpdatesMicrophone() {
     // Arrange
     int algorithmIndex = 1;
+    microphoneController.open();
+    clearInvocations(microphone);
 
     // Act
     microphoneController.handleAlgorithmSelection(algorithmIndex);
@@ -141,6 +143,21 @@ class MicrophoneControllerTest {
     verify(microphone).close();
     verify(microphone).setAlgorithm(algorithmIndex);
     verify(microphone).open();
+  }
+
+  /** A selection made while the microphone is closed must not start recording. */
+  @Test
+  void testHandleAlgorithmSelectionDoesNotOpenAClosedMicrophone() {
+    // Arrange
+    int algorithmIndex = 1;
+    clearInvocations(microphone);
+
+    // Act
+    microphoneController.handleAlgorithmSelection(algorithmIndex);
+
+    // Assert
+    verify(microphone).setAlgorithm(algorithmIndex);
+    verify(microphone, never()).open();
   }
 
   @Test
@@ -172,6 +189,8 @@ class MicrophoneControllerTest {
   void testHandleMicrophoneSelectionUpdatesMicrophone() {
     // Arrange
     int microphoneIndex = 1;
+    microphoneController.open();
+    clearInvocations(microphone);
 
     // Act
     microphoneController.handleMicrophoneSelection(microphoneIndex);
