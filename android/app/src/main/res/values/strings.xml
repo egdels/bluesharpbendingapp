@@ -41,6 +41,9 @@
     </string>
     <string name="permission_information_title">Information</string>
     <string name="permission_information_button_label">Proceed anyway</string>
+    <string name="permission_request_button">Allow microphone</string>
+    <string name="permission_settings_button">Open settings</string>
+    <string name="permission_denied_message">The microphone is blocked for this app. Without it the app cannot detect what you play. You can allow access in the system settings.</string>
     <string name="settings_algo_label">Algorithm</string>
     <string name="action_training">Training</string>
     <string name="training_start_button">Start</string>

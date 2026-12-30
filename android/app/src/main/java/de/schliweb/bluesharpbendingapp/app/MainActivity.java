@@ -25,8 +25,12 @@ package de.schliweb.bluesharpbendingapp.app;
  */
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -59,7 +63,6 @@ import de.schliweb.bluesharpbendingapp.databinding.ActivityMainBinding;
 import de.schliweb.bluesharpbendingapp.favorites.FavoriteManager;
 import de.schliweb.bluesharpbendingapp.model.MainModel;
 import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica;
-import de.schliweb.bluesharpbendingapp.service.ModelStorageService;
 import de.schliweb.bluesharpbendingapp.view.*;
 import de.schliweb.bluesharpbendingapp.view.android.*;
 import javax.inject.Inject;
@@ -114,31 +117,13 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
   private volatile boolean permissionGranted = false;
 
   /**
-   * This launcher is used to request a single runtime permission from the user. It uses the {@link
-   * ActivityResultContracts.RequestPermission} contract to handle the permission request and
-   * receive the result in the lambda expression.
-   *
-   * <p>The result is a boolean indicating whether the permission was granted or not. This result is
-   * then stored in the {@link #permissionGranted} field.
-   *
-   * <p>Example:
-   *
-   * <pre>
-   *     if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-   *         // Permission already granted
-   *     } else {
-   *         requestPermissionLauncher.launch(Manifest.permission.CAMERA);
-   *     }
-   * </pre>
-   *
-   * @see ActivityResultContracts.RequestPermission
-   * @see ActivityResultLauncher
-   * @see Manifest.permission
+   * Asks for the microphone permission. When it is granted, the microphone is started by {@link
+   * #onResume()}, which runs after the system dialog closes. When it is refused and the system will
+   * not ask again, the user is pointed to the system settings.
    */
   protected final ActivityResultLauncher<String> requestPermissionLauncher =
       registerForActivityResult(
-          new ActivityResultContracts.RequestPermission(),
-          isGranted -> permissionGranted = isGranted);
+          new ActivityResultContracts.RequestPermission(), this::onPermissionResult);
 
   /**
    * Configuration object for managing the behavior of the app's AppBar. Ensures proper navigation
@@ -152,7 +137,7 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
    * track of the active fragment displayed in the application, enabling specific behaviors and
    * operations depending on the fragment type.
    */
-  private FragmentView selectedFragmentView;
+  private volatile FragmentView selectedFragmentView;
 
   /**
    * Manages the view handler for the Harp settings screen of the application. Controls the
@@ -177,13 +162,6 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
    * its state, and controlling its behavior.
    */
   @Inject /* package */ MicrophoneSettingsViewHandler microphoneSettingsViewHandler;
-
-  /**
-   * Indicates whether the application is currently in a paused state. This variable is typically
-   * used to manage or track the state of the application's main activity, ensuring appropriate
-   * behavior during pause and resume lifecycle events.
-   */
-  private boolean isPaused = false;
 
   /**
    * Indicates whether the app bar is currently hidden.
@@ -232,14 +210,6 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
    */
   @Inject /* package */ MainController mainController;
 
-  /**
-   * Provides functionality related to storing and retrieving model data required by the
-   * application. This service acts as an intermediary for accessing, managing, and persisting
-   * application-specific models such as configuration or settings data. It facilitates consistent
-   * and centralized management of data, ensuring easy access throughout the application lifecycle.
-   */
-  @Inject /* package */ ModelStorageService modelStorageService;
-
   /** Favorite manager for saving and toggling favorites. */
   @Inject /* package */ FavoriteManager favoriteManager;
 
@@ -263,22 +233,20 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
     // versions
     EdgeToEdge.enable(this);
 
-    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-        == PackageManager.PERMISSION_GRANTED) {
-      permissionGranted = true;
-    } else if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-      showPermissionInformation();
-    } else {
-      requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+    permissionGranted = hasMicrophonePermission();
+    // Ask once per start, not again after every rotation.
+    if (!permissionGranted && savedInstanceState == null) {
+      if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+        showPermissionInformation();
+      } else {
+        requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+      }
     }
 
-    // Initialize dependency injection
+    // The dependency graph is built once by the application; this activity is its window for as
+    // long as it exists.
     BlueSharpBendingApplication app = (BlueSharpBendingApplication) getApplication();
-
-    // First initialize with just the MainActivity as MainWindow
-    app.initializeDependencyInjection(this);
-
-    // Get the AppComponent and inject dependencies
+    app.attachMainWindow(this);
     app.getAppComponent().inject(this);
 
     FragmentViewModel viewModel = new ViewModelProvider(this).get(FragmentViewModel.class);
@@ -293,7 +261,7 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
                 settingsFragment.setHarpSettingsViewHandler(harpSettingsViewHandler);
                 settingsFragment.setMicrophoneSettingsViewHandler(microphoneSettingsViewHandler);
                 settingsFragment.setNoteSettingsViewHandler(noteSettingsViewHandler);
-                settingsFragment.setAndroidSettingsViewHandler(androidSettingsHandler);
+                settingsFragment.setAndroidSettingsViewHandler(screenLockHandler());
                 harpSettingsViewHandler.initKeyList();
                 harpSettingsViewHandler.initTuneList();
                 harpSettingsViewHandler.initShowChordSetting();
@@ -349,28 +317,67 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
     appBarConfiguration = new AppBarConfiguration.Builder(navController.getGraph()).build();
     // Use toolbar-based setup to avoid deprecated Activity-based setup
     NavigationUI.setupWithNavController(binding.toolbar, navController, appBarConfiguration);
+    // The microphone is started in onResume.
+  }
 
-    if (permissionGranted) {
-      mainController.start();
+  private boolean hasMicrophonePermission() {
+    return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+        == PackageManager.PERMISSION_GRANTED;
+  }
+
+  private void onPermissionResult(boolean isGranted) {
+    permissionGranted = isGranted;
+    if (!isGranted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+      // The system did not or will not show its dialog any more: only the settings can help.
+      showPermissionDenied();
     }
   }
 
-  @Override
-  @NonNull
-  public TrainingView getTrainingView() {
-    return (TrainingView) selectedFragmentView.getInstance();
+  /**
+   * Wraps the settings handler so that the keep-screen-on flag follows the switch at once; it used
+   * to change only when the settings were left.
+   */
+  private AndroidSettingsHandler screenLockHandler() {
+    return new AndroidSettingsHandler() {
+      @Override
+      public void handleLockScreenSelection(int lockScreenIndex) {
+        androidSettingsHandler.handleLockScreenSelection(lockScreenIndex);
+        handleLookScreen();
+      }
+
+      @Override
+      public void initLockScreen() {
+        androidSettingsHandler.initLockScreen();
+      }
+    };
+  }
+
+  /**
+   * Returns the active fragment if it is of the given type, otherwise null. The controllers call
+   * the getters also from the audio thread, where the view may have changed since they checked.
+   */
+  @Nullable
+  private <T> T activeView(Class<T> type) {
+    FragmentView view = selectedFragmentView;
+    Object instance = view == null ? null : view.getInstance();
+    return type.isInstance(instance) ? type.cast(instance) : null;
   }
 
   @Override
-  @NonNull
+  @Nullable
+  public TrainingView getTrainingView() {
+    return activeView(TrainingView.class);
+  }
+
+  @Override
+  @Nullable
   public AndroidSettingsView getAndroidSettingsView() {
-    return (AndroidSettingsView) selectedFragmentView.getInstance();
+    return activeView(AndroidSettingsView.class);
   }
 
   @Override
   public boolean isAndroidSettingsViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof SettingsFragment;
+    return activeView(SettingsFragment.class) != null;
   }
 
   /**
@@ -433,31 +440,50 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
   }
 
   /**
-   * Displays an informational dialog to the user about specific permissions required by the
-   * application.
-   *
-   * <p>The dialog is non-cancelable and includes a message detailing the purpose of permissions,
-   * along with a title. It has a single button that allows the user to dismiss the dialog.
-   *
-   * <p>This method is typically used to inform the user when permissions are critical for the app's
-   * functionality and requires their acknowledgment.
-   *
-   * <p>The dialog's content is defined through predefined string resources for the message, title,
-   * and button label.
+   * Explains why the microphone is needed, after the user refused it once, and offers to ask again.
+   * The dialog used to offer only "Proceed anyway": whoever had refused once was never asked again
+   * and was left with a harp view that did not react.
    */
   private void showPermissionInformation() {
-    AlertDialog.Builder builder = new AlertDialog.Builder(MainActivity.this);
+    new AlertDialog.Builder(this)
+        .setTitle(R.string.permission_information_title)
+        .setMessage(R.string.permission_information_message)
+        .setCancelable(false)
+        .setPositiveButton(
+            R.string.permission_request_button,
+            (dialog, which) -> requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO))
+        .setNegativeButton(
+            R.string.permission_information_button_label, (dialog, which) -> dialog.cancel())
+        .show();
+  }
 
-    builder.setMessage(R.string.permission_information_message);
-
-    builder.setTitle(R.string.permission_information_title);
-
-    builder.setCancelable(false);
-
-    builder.setNegativeButton(
-        R.string.permission_information_button_label, (dialog, which) -> dialog.cancel());
-    AlertDialog alertDialog = builder.create();
-    alertDialog.show();
+  /**
+   * Tells the user that the microphone is blocked and offers the way to the system settings of this
+   * app, where it can be allowed. Returning from there, {@link #onResume()} starts the microphone.
+   */
+  private void showPermissionDenied() {
+    if (isFinishing() || isDestroyed()) {
+      return;
+    }
+    new AlertDialog.Builder(this)
+        .setTitle(R.string.permission_information_title)
+        .setMessage(R.string.permission_denied_message)
+        .setPositiveButton(
+            R.string.permission_settings_button,
+            (dialog, which) -> {
+              Intent intent =
+                  new Intent(
+                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                      Uri.fromParts("package", getPackageName(), null));
+              try {
+                startActivity(intent);
+              } catch (ActivityNotFoundException e) {
+                log.warn("No settings activity found", e);
+              }
+            })
+        .setNegativeButton(
+            R.string.permission_information_button_label, (dialog, which) -> dialog.cancel())
+        .show();
   }
 
   @Override
@@ -923,45 +949,41 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
   }
 
   @Override
-  @NonNull
+  @Nullable
   public HarpSettingsView getHarpSettingsView() {
-    return (HarpSettingsView) selectedFragmentView.getInstance();
+    return activeView(HarpSettingsView.class);
   }
 
   @Override
-  @NonNull
+  @Nullable
   public HarpView getHarpView() {
-    return (HarpView) selectedFragmentView.getInstance();
+    return activeView(HarpView.class);
   }
 
   @Override
-  @NonNull
+  @Nullable
   public MicrophoneSettingsView getMicrophoneSettingsView() {
-    return (MicrophoneSettingsView) selectedFragmentView.getInstance();
+    return activeView(MicrophoneSettingsView.class);
   }
 
   @Override
   public boolean isHarpSettingsViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof SettingsFragment;
+    return activeView(SettingsFragment.class) != null;
   }
 
   @Override
   public boolean isHarpViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof HarpFragment;
+    return activeView(HarpFragment.class) != null;
   }
 
   @Override
   public boolean isMicrophoneSettingsViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof SettingsFragment;
+    return activeView(SettingsFragment.class) != null;
   }
 
   @Override
   public boolean isTrainingViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof TrainingFragment;
+    return activeView(TrainingFragment.class) != null;
   }
 
   @Override
@@ -972,82 +994,48 @@ public class MainActivity extends AppCompatActivity implements MainWindow {
   @Override
   public void onDestroy() {
     super.onDestroy();
-    mainController.stop();
+    // The microphone was stopped and the model stored in onPause.
+    ((BlueSharpBendingApplication) getApplication()).detachMainWindow(this);
   }
 
   @Override
   public boolean isNoteSettingsViewActive() {
-    return selectedFragmentView != null
-        && selectedFragmentView.getInstance() instanceof SettingsFragment;
+    return activeView(SettingsFragment.class) != null;
   }
 
   @Override
-  @NonNull
+  @Nullable
   public NoteSettingsView getNoteSettingsView() {
-    return (NoteSettingsView) selectedFragmentView.getInstance();
+    return activeView(NoteSettingsView.class);
   }
 
   /**
-   * Called when the activity transitions from the "paused" state to the "resumed" state. This
-   * method ensures that the application's microphone functionality is properly restored if certain
-   * conditions are met. It is often used to refresh or reinitialize resources that were released
-   * during the onPause state.
-   *
-   * <p>Specifically, if the activity was paused, the necessary permissions have been granted, and
-   * the microphone instance is available, the microphone is opened for use. Additionally, the
-   * `isPaused` flag is updated to reflect the current state.
-   *
-   * <p>This method should always call the superclass implementation to ensure proper functioning of
-   * the activity lifecycle.
+   * Starts the microphone if the permission is granted. The permission is checked here every time,
+   * because it can change while the activity is paused.
    */
   @Override
   protected void onResume() {
     // Refresh UI that may depend on favorites
     refreshFavoriteFabs();
     super.onResume();
-    if (isPaused && permissionGranted) {
+    // Check again: the permission may have been granted in the system dialog or in the system
+    // settings while this activity was paused.
+    permissionGranted = hasMicrophonePermission();
+    if (permissionGranted) {
       mainController.start();
     }
-    isPaused = false;
   }
 
-  /**
-   * Handles the activity's transition to the "paused" state in the Android lifecycle.
-   *
-   * <p>This method is called when the activity is temporarily halted, but not yet destroyed. It is
-   * used to release resources that should not remain active while the activity is not in the
-   * foreground. Specifically:
-   *
-   * <p>- The `isPaused` flag is set to `true` to reflect the paused state of the activity. - If the
-   * microphone permission has been granted and a valid microphone instance exists, the microphone
-   * is closed to release the resource and save battery.
-   *
-   * <p>Always calls the superclass implementation to ensure proper behavior of the activity's
-   * lifecycle.
-   */
+  /** Stops the microphone, so nothing is recorded in the background, and stores the model. */
   @Override
   protected void onPause() {
     super.onPause();
-    isPaused = true;
-    if (permissionGranted) {
-      mainController.stop();
-    }
+    // Always: this also stores the model.
+    mainController.stop();
   }
 
-  /**
-   * Handles the screen's "keep awake" behavior based on the stored lock screen index in the model.
-   *
-   * <p>This method reads the current model from the model storage service. If the stored lock
-   * screen index in the model is greater than 0, it sets the `FLAG_KEEP_SCREEN_ON` flag on the
-   * window, preventing the screen from dimming or turning off automatically. If the index is not
-   * greater than 0, it clears the `FLAG_KEEP_SCREEN_ON` flag, allowing the screen to behave
-   * according to the system's default power management settings.
-   *
-   * <p>In essence, a `storedLockScreenIndex` greater than 0 signifies that a lock screen or some
-   * other activity requiring the screen to stay on is active.
-   */
+  /** Keeps the screen on, or lets it time out, according to the setting in the model. */
   private void handleLookScreen() {
-    MainModel model = modelStorageService.readModel();
     if (model.getStoredLockScreenIndex() > 0) {
       getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     } else {

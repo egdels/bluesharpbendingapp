@@ -40,6 +40,9 @@
     </string>
     <string name="permission_information_title">信息</string>
     <string name="permission_information_button_label">仍然继续</string>
+    <string name="permission_request_button">允许使用麦克风</string>
+    <string name="permission_settings_button">打开设置</string>
+    <string name="permission_denied_message">此应用的麦克风已被禁用。没有麦克风，应用无法识别您的演奏。您可以在系统设置中允许访问。</string>
     <string name="settings_algo_label">算法</string>
     <string name="action_training">训练</string>
     <string name="training_start_button">开始</string>

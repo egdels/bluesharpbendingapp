@@ -25,7 +25,7 @@ package de.schliweb.bluesharpbendingapp.app;
  */
 
 import android.app.Application;
-import androidx.annotation.Nullable;
+import androidx.annotation.NonNull;
 import de.schliweb.bluesharpbendingapp.di.*;
 import de.schliweb.bluesharpbendingapp.model.microphone.android.MicrophoneAndroid;
 import de.schliweb.bluesharpbendingapp.service.SharedPreferencesSettingsStore;
@@ -42,6 +42,12 @@ public class BlueSharpBendingApplication extends Application {
   @Getter private AndroidAppComponent appComponent;
 
   /**
+   * The window the controllers talk to. The activity attaches itself while it exists, so the graph
+   * with the microphone, the controllers and the loaded chord engine survives activity recreation.
+   */
+  @Getter private final AttachableMainWindow mainWindow = new AttachableMainWindow();
+
+  /**
    * Called when the application is starting. This is where the dependency injection is initialized.
    */
   @Override
@@ -52,17 +58,25 @@ public class BlueSharpBendingApplication extends Application {
         "BlueSharpBendingApplication", "BlueSharp Bending Application");
 
     // Initialize dependency injection
-    initializeDependencyInjection(null);
+    initializeDependencyInjection();
+  }
+
+  /** Makes the given window (the activity) the one the controllers talk to. */
+  public void attachMainWindow(@NonNull MainWindow window) {
+    mainWindow.attach(window);
+  }
+
+  /** Detaches the given window if it is still the current one. */
+  public void detachMainWindow(@NonNull MainWindow window) {
+    mainWindow.detach(window);
   }
 
   /**
-   * Initializes the dependency injection framework with the necessary modules. This method is
-   * called during application startup and can also be called with a specific MainWindow instance
-   * when needed.
-   *
-   * @param mainWindow The MainWindow instance to use, or null if not available yet.
+   * Builds the dependency graph, once per process. It used to be rebuilt for every activity
+   * instance, which on each rotation created a new microphone, new controllers and thread pools,
+   * dropped a running training and left the previous chord engine session open.
    */
-  public void initializeDependencyInjection(@Nullable MainWindow mainWindow) {
+  private void initializeDependencyInjection() {
     // Settings live in SharedPreferences; versions up to 3.9 kept them in a file in getFilesDir(),
     // which is migrated once.
     String legacyDirectory = this.getApplicationContext().getFilesDir().getAbsolutePath();

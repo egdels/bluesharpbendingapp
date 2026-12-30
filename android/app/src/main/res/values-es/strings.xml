@@ -40,6 +40,9 @@
     </string>
     <string name="permission_information_title">Información</string>
     <string name="permission_information_button_label">Continuar de todos modos</string>
+    <string name="permission_request_button">Permitir micrófono</string>
+    <string name="permission_settings_button">Abrir ajustes</string>
+    <string name="permission_denied_message">El micrófono está bloqueado para esta aplicación. Sin él, la aplicación no puede reconocer lo que toca. Puede permitir el acceso en los ajustes del sistema.</string>
     <string name="settings_algo_label">Algoritmo</string>
     <string name="action_training">Entrenamiento</string>
     <string name="training_start_button">Iniciar</string>

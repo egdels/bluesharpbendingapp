@@ -40,6 +40,9 @@
     </string>
     <string name="permission_information_title">情報</string>
     <string name="permission_information_button_label">とにかく続行</string>
+    <string name="permission_request_button">マイクを許可</string>
+    <string name="permission_settings_button">設定を開く</string>
+    <string name="permission_denied_message">このアプリではマイクがブロックされています。マイクがないと、演奏を認識できません。システム設定でアクセスを許可できます。</string>
     <string name="settings_algo_label">アルゴリズム</string>
     <string name="action_training">トレーニング</string>
     <string name="training_start_button">開始</string>

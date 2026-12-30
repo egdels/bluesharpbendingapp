@@ -41,6 +41,9 @@
     </string>
     <string name="permission_information_title">Information</string>
     <string name="permission_information_button_label">Continuer quand même</string>
+    <string name="permission_request_button">Autoriser le microphone</string>
+    <string name="permission_settings_button">Ouvrir les paramètres</string>
+    <string name="permission_denied_message">Le microphone est bloqué pour cette application. Sans lui, l\'application ne peut pas reconnaître ce que vous jouez. Vous pouvez autoriser l\'accès dans les paramètres du système.</string>
     <string name="settings_algo_label">Algorithme</string>
     <string name="action_training">Entraînement</string>
     <string name="training_start_button">Démarrer</string>

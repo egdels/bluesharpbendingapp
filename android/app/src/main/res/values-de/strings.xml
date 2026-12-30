@@ -40,6 +40,9 @@
     </string>
     <string name="permission_information_title">Information</string>
     <string name="permission_information_button_label">Trotzdem fortfahren</string>
+    <string name="permission_request_button">Mikrofon erlauben</string>
+    <string name="permission_settings_button">Einstellungen öffnen</string>
+    <string name="permission_denied_message">Das Mikrofon ist für diese App gesperrt. Ohne Mikrofon kann die App nicht erkennen, was Sie spielen. Sie können den Zugriff in den Systemeinstellungen erlauben.</string>
     <string name="settings_algo_label">Algorithmus</string>
     <string name="action_training">Training</string>
     <string name="training_start_button">Start</string>
