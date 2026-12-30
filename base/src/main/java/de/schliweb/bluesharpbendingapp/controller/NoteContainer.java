@@ -26,9 +26,8 @@ package de.schliweb.bluesharpbendingapp.controller;
 import de.schliweb.bluesharpbendingapp.model.harmonica.Harmonica;
 import de.schliweb.bluesharpbendingapp.view.HarpView;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.Getter;
@@ -44,13 +43,17 @@ import lombok.Setter;
 public class NoteContainer implements Runnable {
 
   /**
-   * A cache storing the last updated cent values, indexed by a combination of channel and note.
-   * Used for optimizing frequency calculations and preventing redundant computations. The key is
-   * represented as a string combining channel and note, while the value is the cent offset as a
-   * double.
+   * One timer thread for the delayed clears of all note containers. Each container used to own a
+   * scheduled pool whose thread never ended, and a new set of containers is built on every key,
+   * tuning or view change - the threads piled up.
    */
-  // Cache for the most recently updated cents values, indexed by channel and note
-  private static final Map<String, Double> centsCache = new HashMap<>();
+  private static final ScheduledExecutorService CLEAR_SCHEDULER =
+      Executors.newSingleThreadScheduledExecutor(
+          r -> {
+            Thread t = new Thread(r, "note-clear-timer");
+            t.setDaemon(true);
+            return t;
+          });
 
   @Getter private final int channel;
 
@@ -73,17 +76,11 @@ public class NoteContainer implements Runnable {
    */
   private static final int CENTS_UPDATE_THRESHOLD = 5;
 
-  /**
-   * A scheduled thread pool executor responsible for running periodic or delayed tasks within the
-   * context of the NoteContainer class.
-   *
-   * <p>Initialized with a single-threaded scheduler to ensure tasks are executed in sequence and to
-   * avoid concurrency issues related to shared resources within the NoteContainer.
-   *
-   * <p>This executor is suitable for tasks that require controlled scheduling, such as managing
-   * note-related functionalities or handling time-sensitive operations.
-   */
-  private final ScheduledThreadPoolExecutor exec = new ScheduledThreadPoolExecutor(1);
+  /** Cents value shown last; {@code Double.MAX_VALUE} while nothing is shown. */
+  private volatile double lastCents = Double.MAX_VALUE;
+
+  /** Whether the view element currently shows the chord highlight. */
+  private volatile boolean chordHighlighted = false;
 
   /**
    * Indicates whether the NoteContainer instance needs to be cleared or reset. The value is managed
@@ -113,21 +110,13 @@ public class NoteContainer implements Runnable {
    */
   private final AtomicBoolean toBeClearedChord = new AtomicBoolean(false);
 
-  /**
-   * Represents a unique identifier used for caching operations in the NoteContainer. The cacheKey
-   * is utilized to distinguish specific instances of notes and their associated data, ensuring
-   * efficient retrieval and storage in caching mechanisms. It is immutable and uniquely represents
-   * the data within a specific NoteContainer.
-   */
-  private final String cacheKey;
-
   @Setter protected volatile double frequencyToHandle;
 
   /**
    * Flag indicating whether this note is part of a chord. When set to true, the note will be
    * highlighted as part of a chord rather than showing a line indicator.
    */
-  @Setter private boolean isPartOfChord = false;
+  @Setter private volatile boolean isPartOfChord = false;
 
   /**
    * Represents a harmonica instance used within a NoteContainer. This field enables operations
@@ -173,7 +162,6 @@ public class NoteContainer implements Runnable {
     this.channel = channel;
     this.note = note;
     this.noteName = noteName;
-    this.cacheKey = channel + "-" + note;
   }
 
   /**
@@ -237,7 +225,13 @@ public class NoteContainer implements Runnable {
    */
   @Override
   public void run() {
-    if (!isPartOfChord && frequencyToHandle <= maxFrequency && minFrequency <= frequencyToHandle) {
+    // A cell that still shows the chord highlight keeps it until the chord clear fires (400 ms
+    // after the last chord frame); only then is the single note drawn. Drawing at once would make
+    // the cell flip between both states whenever chord detection misses a frame.
+    if (!isPartOfChord
+        && !chordHighlighted
+        && frequencyToHandle <= maxFrequency
+        && minFrequency <= frequencyToHandle) {
       handleFrequencyChange();
     }
     if (isPartOfChord) {
@@ -247,12 +241,12 @@ public class NoteContainer implements Runnable {
     // This prevents the rapid clear/redraw cycle that causes visual flickering.
     if (toBeCleared.compareAndSet(true, false)) {
       long scheduledTimestamp = lastUpdateTimestamp;
-      exec.schedule(
+      CLEAR_SCHEDULER.schedule(
           () -> {
             // Only clear if no newer update has occurred since this clear was scheduled
             if (lastUpdateTimestamp == scheduledTimestamp) {
               harpViewElement.clear();
-              centsCache.remove(cacheKey);
+              lastCents = Double.MAX_VALUE;
             }
           },
           CLEAR_DELAY_MS,
@@ -260,11 +254,13 @@ public class NoteContainer implements Runnable {
     }
     if (toBeClearedChord.compareAndSet(true, false)) {
       long scheduledTimestamp = lastUpdateTimestamp;
-      exec.schedule(
+      CLEAR_SCHEDULER.schedule(
           () -> {
             // Only clear if no newer update has occurred since this clear was scheduled
             if (lastUpdateTimestamp == scheduledTimestamp) {
               isPartOfChord = false;
+              chordHighlighted = false;
+              lastCents = Double.MAX_VALUE;
               harpViewElement.clear();
             }
           },
@@ -289,9 +285,8 @@ public class NoteContainer implements Runnable {
    */
   private void handleFrequencyChange() {
     double cents = harmonica.getCentsNote(channel, note, frequencyToHandle);
-    double lastCents = centsCache.getOrDefault(cacheKey, Double.MAX_VALUE);
     if (Math.abs(cents - lastCents) >= CENTS_UPDATE_THRESHOLD) {
-      centsCache.put(cacheKey, cents);
+      lastCents = cents;
       harpViewElement.update(hasInverseCentsHandling ? -cents : cents);
       lastUpdateTimestamp = System.currentTimeMillis();
       toBeCleared.set(true);
@@ -316,6 +311,7 @@ public class NoteContainer implements Runnable {
     lastUpdateTimestamp = System.currentTimeMillis();
     if (!toBeClearedChord.get()) {
       harpViewElement.highlightAsChord();
+      chordHighlighted = true;
       toBeClearedChord.set(true);
     }
   }

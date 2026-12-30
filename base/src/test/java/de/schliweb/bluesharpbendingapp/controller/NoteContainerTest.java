@@ -33,6 +33,7 @@ import de.schliweb.bluesharpbendingapp.view.HarpView;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 /**
  * Unit test class for validating the functionality of the NoteContainer class. This class ensures
@@ -495,5 +496,32 @@ class NoteContainerTest {
 
     Thread.sleep(700);
     verify(mockHarpViewElement, times(1)).clear();
+  }
+
+  /**
+   * Regression test: a chord followed without a pause by a single note. The controller releases the
+   * chord state on every single-note frame; the highlight must then end about 400 ms after the last
+   * chord frame although frames keep arriving, and the single note is drawn afterwards. Before, the
+   * container stayed in chord state and refreshed its highlight for as long as there was sound.
+   */
+  @Test
+  void chordHighlightEndsWhenTheChordTurnsIntoASingleNote() throws InterruptedException {
+    for (int frame = 0; frame < 5; frame++) {
+      noteContainer.setPartOfChord(true);
+      noteContainer.run();
+      Thread.sleep(50);
+    }
+    verify(mockHarpViewElement, atLeastOnce()).highlightAsChord();
+
+    for (int frame = 0; frame < 20; frame++) { // 1 s of single-note frames, no silence
+      noteContainer.setPartOfChord(false);
+      noteContainer.setFrequencyToHandle(150.0);
+      noteContainer.run();
+      Thread.sleep(50);
+    }
+
+    InOrder inOrder = inOrder(mockHarpViewElement);
+    inOrder.verify(mockHarpViewElement).clear();
+    inOrder.verify(mockHarpViewElement).update(anyDouble());
   }
 }

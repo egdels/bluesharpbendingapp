@@ -30,7 +30,8 @@ import de.schliweb.bluesharpbendingapp.utils.NoteUtils;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
 import de.schliweb.bluesharpbendingapp.view.TrainingView;
 import java.util.HashMap;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.Setter;
@@ -50,11 +51,17 @@ public class TrainingContainer implements Runnable {
   private volatile boolean lockAllThreads = false;
 
   /**
-   * A ScheduledThreadPoolExecutor instance used to schedule and execute tasks with a
-   * single-threaded execution policy. This executor ensures that tasks are executed sequentially in
-   * a dedicated thread, providing thread safety for operations within the class.
+   * One timer thread for the delayed view updates of all training containers. A container is built
+   * on every training start, selection and view change; each one used to own a scheduled pool whose
+   * thread never ended.
    */
-  private final ScheduledThreadPoolExecutor exec = new ScheduledThreadPoolExecutor(1);
+  private static final ScheduledExecutorService SCHEDULER =
+      Executors.newSingleThreadScheduledExecutor(
+          r -> {
+            Thread t = new Thread(r, "training-timer");
+            t.setDaemon(true);
+            return t;
+          });
 
   /**
    * Represents a specific training process or activity that is managed by the TrainingContainer.
@@ -177,7 +184,7 @@ public class TrainingContainer implements Runnable {
         // execute once
         if (toBeCleared.compareAndSet(true, false)) {
           centsCache.clear();
-          exec.schedule(element::clear, 100, TimeUnit.MILLISECONDS);
+          SCHEDULER.schedule(element::clear, 100, TimeUnit.MILLISECONDS);
         }
       }
     }
@@ -215,15 +222,20 @@ public class TrainingContainer implements Runnable {
             + training.isCompleted());
 
     // wait 500 ms and execute
-    exec.schedule(
+    SCHEDULER.schedule(
         () -> {
-          if (training.isCompleted()) {
-            LoggingUtils.logOperationCompleted("Training completed successfully");
-            training.stop();
-            view.toggleButton();
+          // Release the lock in any case: an exception from the view used to be swallowed by the
+          // timer and left this container ignoring all further input.
+          try {
+            if (training.isCompleted()) {
+              LoggingUtils.logOperationCompleted("Training completed successfully");
+              training.stop();
+              view.toggleButton();
+            }
+            view.initTrainingContainer(this);
+          } finally {
+            setLockAllThreads(false);
           }
-          view.initTrainingContainer(this);
-          setLockAllThreads(false);
         },
         500,
         TimeUnit.MILLISECONDS);
@@ -290,6 +302,15 @@ public class TrainingContainer implements Runnable {
       // Reset hold timer when player leaves precision range
       noteHitStartTime = 0;
     }
+  }
+
+  /**
+   * Whether the training of this container is running.
+   *
+   * @return true while the training is started and not stopped or completed
+   */
+  public boolean isRunning() {
+    return training.isRunning();
   }
 
   /**

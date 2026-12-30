@@ -30,7 +30,9 @@ import de.schliweb.bluesharpbendingapp.service.ModelStorageService;
 import de.schliweb.bluesharpbendingapp.service.SettingsStore;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import javax.inject.Singleton;
 
 /**
@@ -85,11 +87,25 @@ public class BaseModule {
   /**
    * Provides a singleton ExecutorService for asynchronous operations.
    *
+   * <p>It has a single thread on purpose. The controllers submit one task per note container for
+   * every audio frame; on a cached pool these ran concurrently and out of order, so an older frame
+   * could overwrite a newer one, and each burst started dozens of threads. The thread ends after a
+   * minute without work.
+   *
    * @return a singleton ExecutorService instance
    */
   @Provides
   @Singleton
   public ExecutorService provideExecutorService() {
-    return Executors.newCachedThreadPool();
+    ThreadPoolExecutor executor =
+        new ThreadPoolExecutor(
+            1,
+            1,
+            60L,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            r -> new Thread(r, "controller-worker"));
+    executor.allowCoreThreadTimeOut(true);
+    return executor;
   }
 }

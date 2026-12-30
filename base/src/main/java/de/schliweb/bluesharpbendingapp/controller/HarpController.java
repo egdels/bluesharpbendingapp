@@ -70,12 +70,12 @@ public class HarpController
   private final ModelStorageService modelStorageService;
   private final MainWindow window;
   private final ExecutorService executorService;
-  private Harmonica harmonica;
-  private NoteContainer[] noteContainers;
+  private volatile Harmonica harmonica;
+  private volatile NoteContainer[] noteContainers;
   private final ChordAndDetectionResultComparator chordComparator =
       new ChordAndDetectionResultComparator();
   private MicrophoneController microphoneController;
-  private List<ChordHarmonica> possibleChords;
+  private volatile List<ChordHarmonica> possibleChords;
 
   /**
    * Constructs a new HarpController with the specified dependencies.
@@ -228,12 +228,23 @@ public class HarpController
     return PlayingTechniqueClassifier.classify(active);
   }
 
+  private synchronized void resetPlayingTechnique(HarpView harpView) {
+    shownTechnique = SILENCE;
+    harpView.updatePlayingTechnique(SILENCE);
+  }
+
   /** Passes the technique to the harp view if it differs from the one shown. */
   private synchronized void showPlayingTechnique(
       PlayingTechniqueClassifier.Classification classification) {
     if (!classification.equals(shownTechnique)) {
+      // This runs on the audio and the timer thread while the UI thread may switch the view: the
+      // harp view can be gone by now.
+      HarpView harpView = window.isHarpViewActive() ? window.getHarpView() : null;
+      if (harpView == null) {
+        return;
+      }
       shownTechnique = classification;
-      window.getHarpView().updatePlayingTechnique(classification);
+      harpView.updatePlayingTechnique(classification);
     }
   }
 
@@ -310,6 +321,10 @@ public class HarpController
    */
   private void updateNoteContainersForNote(double frequency) {
     for (NoteContainer noteContainer : noteContainers) {
+      // Release the chord state: a container left in it ignores single notes and keeps its
+      // highlight alive on every frame, so after a chord the cells stayed highlighted for as long
+      // as the player made any sound.
+      noteContainer.setPartOfChord(false);
       noteContainer.setFrequencyToHandle(frequency);
     }
   }
@@ -496,6 +511,8 @@ public class HarpController
 
     LoggingUtils.logDebug("Initializing notes in the harp view");
     harpView.initNotes(noteContainers);
+    // A technique shown before the view was left or rebuilt is stale by now.
+    resetPlayingTechnique(harpView);
 
     // Update the tuning and key information display
     String keyName = this.harmonica.getKeyName();
