@@ -125,6 +125,14 @@ public class MicrophoneAndroid extends AbstractMicrophone {
   /** The last {@link #CHORD_WINDOW_SAMPLES} samples; used by the analysis thread only. */
   private final double[] chordHistory = new double[CHORD_WINDOW_SAMPLES];
 
+  /**
+   * Level (RMS, full scale = 1) below which a frame is treated as silence. In room noise the pitch
+   * detectors now and then report a tone around 2 kHz with high confidence, which lit up the cells
+   * of holes 8 to 10 while nobody played. On the test device these frames were below 0.008, a
+   * harmonica played at the phone is at 0.02 to 0.3.
+   */
+  static final double NOISE_GATE_RMS = 0.01;
+
   /** Frames waiting for analysis; beyond this the oldest frame is dropped. */
   private static final int MAX_QUEUED_FRAMES = 8;
 
@@ -515,19 +523,30 @@ public class MicrophoneAndroid extends AbstractMicrophone {
     PitchDetector.PitchDetectionResult result;
     ChordDetectionResult chordResult;
 
+    double rms = PitchDetector.calcRMS(audioData);
+    boolean silent = rms < NOISE_GATE_RMS;
+
     // Only perform chord detection if it's enabled
     MultiPitchChordTracker tracker = isChordDetectionEnabled() ? chordTracker.get() : null;
     if (tracker != null) {
       // Latest Basic Pitch result (already thresholded by its post-processor).
       chordResult = tracker.latest();
     } else if (isChordDetectionEnabled()) {
-      chordResult = PitchDetector.detectChord(chordWindow(audioData), SAMPLE_RATE);
+      // The window is always updated, so it holds the audio in order.
+      double[] window = chordWindow(audioData);
+      chordResult =
+          silent
+              ? new ChordDetectionResult(List.of(), 0.0)
+              : PitchDetector.detectChord(window, SAMPLE_RATE);
     } else {
       // Create an empty chord detection result when chord detection is disabled
       chordResult = new ChordDetectionResult(List.of(), 0.0);
     }
     // Use the utility class for pitch detection, passing the SAMPLE_RATE as a parameter
-    if ("YIN".equals(getAlgorithm())) {
+    if (silent) {
+      // Noise gate: no pitch from a frame that is practically silent.
+      pitch = -1;
+    } else if ("YIN".equals(getAlgorithm())) {
       result = PitchDetector.detectPitchYIN(audioData, SAMPLE_RATE);
       pitch = result.pitch();
       conf = result.confidence();
@@ -548,8 +567,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
       chordResult = new ChordDetectionResult(List.of(), 0.0);
 
     if (microphoneHandler != null) {
-      microphoneHandler.handle(
-          pitch, PitchDetector.calcRMS(audioData), chordResult); // frequency, RMS
+      microphoneHandler.handle(pitch, rms, chordResult); // frequency, RMS
     }
   }
 }
