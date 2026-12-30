@@ -26,6 +26,8 @@ package de.schliweb.bluesharpbendingapp.service;
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
+import java.util.HashMap;
+import java.util.Map;
 
 /** {@link SettingsStore} on Android {@link SharedPreferences} (file {@value #PREFS_NAME}). */
 public class SharedPreferencesSettingsStore implements SettingsStore {
@@ -45,14 +47,35 @@ public class SharedPreferencesSettingsStore implements SettingsStore {
         context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
   }
 
+  /** Values put since the last {@link #flush()}, written together by it. */
+  private final Map<String, String> pending = new HashMap<>();
+
   @Override
-  public String get(String key) {
-    return preferences.getString(key, null);
+  public synchronized String get(String key) {
+    String value = pending.get(key);
+    return value != null ? value : preferences.getString(key, null);
   }
 
   @Override
-  public void put(String key, String value) {
-    // apply() writes asynchronously; reads see the new value immediately.
-    preferences.edit().putString(key, value).apply();
+  public synchronized void put(String key, String value) {
+    pending.put(key, value);
+  }
+
+  /**
+   * Writes everything put since the last flush in one edit. Storing the model puts more than a
+   * dozen values; each used to be an edit of its own.
+   */
+  @Override
+  public synchronized void flush() {
+    if (pending.isEmpty()) {
+      return;
+    }
+    SharedPreferences.Editor editor = preferences.edit();
+    for (Map.Entry<String, String> entry : pending.entrySet()) {
+      editor.putString(entry.getKey(), entry.getValue());
+    }
+    // apply() writes asynchronously; reads see the new values immediately.
+    editor.apply();
+    pending.clear();
   }
 }

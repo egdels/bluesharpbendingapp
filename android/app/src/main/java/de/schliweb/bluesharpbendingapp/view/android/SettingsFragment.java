@@ -46,6 +46,7 @@ import de.schliweb.bluesharpbendingapp.view.AndroidSettingsView;
 import de.schliweb.bluesharpbendingapp.view.HarpSettingsView;
 import de.schliweb.bluesharpbendingapp.view.MicrophoneSettingsView;
 import de.schliweb.bluesharpbendingapp.view.NoteSettingsView;
+import java.util.function.IntConsumer;
 import lombok.Setter;
 
 /**
@@ -147,22 +148,7 @@ public class SettingsFragment extends Fragment
         new ViewModelProvider(requireActivity()).get(FragmentViewModel.class);
     viewModel.selectFragmentView(this);
 
-    binding.settingsResetButton.setOnClickListener(
-        v -> {
-          MainModel model = new MainModel();
-          setSelectedConcertPitch(model.getStoredConcertPitchIndex());
-          setSelectedNotation(model.getStoredNotationIndex());
-          setSelectedKey(model.getStoredKeyIndex());
-          setSelectedTune(model.getStoredTuneIndex());
-          setSelectedAlgorithm(model.getStoredAlgorithmIndex());
-          setSelectedConfidence(model.getStoredConfidenceIndex());
-          setSelectedChordConfidence(model.getStoredChordConfidenceIndex());
-          setSelectedChordEngine(model.getStoredChordEngineIndex());
-          setSelectedLockScreen(model.getStoredLockScreenIndex());
-          setSelectedShowChord(model.getStoredShowChordIndex());
-          androidSettingsViewHandler.handleLockScreenSelection(model.getStoredLockScreenIndex());
-          harpSettingsViewHandler.handleShowChordSelection(model.getStoredShowChordIndex());
-        });
+    binding.settingsResetButton.setOnClickListener(v -> resetToDefaults());
     binding.settingsScreenlock.setOnClickListener(
         v ->
             androidSettingsViewHandler.handleLockScreenSelection(
@@ -171,6 +157,72 @@ public class SettingsFragment extends Fragment
         v ->
             harpSettingsViewHandler.handleShowChordSelection(
                 binding.settingsShowChord.isChecked() ? 1 : 0));
+  }
+
+  /**
+   * Shows the default settings and passes each of them to its handler. The handlers are called
+   * here, because setting a selection from code does not report it (see {@link #select}).
+   */
+  private void resetToDefaults() {
+    MainModel model = new MainModel();
+    setSelectedConcertPitch(model.getStoredConcertPitchIndex());
+    setSelectedNotation(model.getStoredNotationIndex());
+    setSelectedKey(model.getStoredKeyIndex());
+    setSelectedTune(model.getStoredTuneIndex());
+    setSelectedAlgorithm(model.getStoredAlgorithmIndex());
+    setSelectedConfidence(model.getStoredConfidenceIndex());
+    setSelectedChordConfidence(model.getStoredChordConfidenceIndex());
+    setSelectedChordEngine(model.getStoredChordEngineIndex());
+    setSelectedLockScreen(model.getStoredLockScreenIndex());
+    setSelectedShowChord(model.getStoredShowChordIndex());
+    noteSettingsViewHandler.handleConcertPitchSelection(model.getStoredConcertPitchIndex());
+    noteSettingsViewHandler.handleNotationSelection(model.getStoredNotationIndex());
+    harpSettingsViewHandler.handleKeySelection(model.getStoredKeyIndex());
+    harpSettingsViewHandler.handleTuneSelection(model.getStoredTuneIndex());
+    microphoneSettingsViewHandler.handleAlgorithmSelection(model.getStoredAlgorithmIndex());
+    microphoneSettingsViewHandler.handleConfidenceSelection(model.getStoredConfidenceIndex());
+    microphoneSettingsViewHandler.handleChordConfidenceSelection(
+        model.getStoredChordConfidenceIndex());
+    microphoneSettingsViewHandler.handleChordEngineSelection(model.getStoredChordEngineIndex());
+    androidSettingsViewHandler.handleLockScreenSelection(model.getStoredLockScreenIndex());
+    harpSettingsViewHandler.handleShowChordSelection(model.getStoredShowChordIndex());
+  }
+
+  /**
+   * Fills a spinner and reports to the handler what the user selects in it.
+   *
+   * <p>A spinner also reports the selection it gets on its first layout and every selection set
+   * from code. Passed on unfiltered, merely opening the settings ran every handler: the microphone
+   * was restarted, the harmonica rebuilt and the settings stored several times. Only a position
+   * that differs from the one last set by {@link #select} or reported here is passed on.
+   */
+  private void bindSpinner(Spinner spinner, String[] items, IntConsumer handler) {
+    ArrayAdapter<String> adapter =
+        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, items);
+    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
+    spinner.setAdapter(adapter);
+    spinner.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            if (parent.getTag() instanceof Integer known && known == position) {
+              return;
+            }
+            parent.setTag(position);
+            handler.accept(position);
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {
+            // no need
+          }
+        });
+  }
+
+  /** Shows the given position in the spinner without reporting it to the handler. */
+  private static void select(Spinner spinner, int position) {
+    spinner.setTag(position);
+    spinner.setSelection(position);
   }
 
   @Override
@@ -185,35 +237,17 @@ public class SettingsFragment extends Fragment
     if (keys == null) {
       keys = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsKeyList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, keys);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            harpSettingsViewHandler.handleKeySelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(binding.settingsKeyList, keys, i -> harpSettingsViewHandler.handleKeySelection(i));
   }
 
   @Override
   public void setSelectedKey(int i) {
-    Spinner spinner = binding.settingsKeyList;
-    spinner.setSelection(i);
+    select(binding.settingsKeyList, i);
   }
 
   @Override
   public void setSelectedTune(int i) {
-    Spinner spinner = binding.settingsTuneList;
-    spinner.setSelection(i);
+    select(binding.settingsTuneList, i);
   }
 
   @Override
@@ -222,23 +256,8 @@ public class SettingsFragment extends Fragment
     if (tunes == null) {
       tunes = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsTuneList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, tunes);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            harpSettingsViewHandler.handleTuneSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsTuneList, tunes, i -> harpSettingsViewHandler.handleTuneSelection(i));
   }
 
   @Override
@@ -247,23 +266,10 @@ public class SettingsFragment extends Fragment
     if (algorithms == null) {
       algorithms = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsAlgoList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, algorithms);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            microphoneSettingsViewHandler.handleAlgorithmSelection(((int) id));
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsAlgoList,
+        algorithms,
+        i -> microphoneSettingsViewHandler.handleAlgorithmSelection(i));
   }
 
   @Override
@@ -273,8 +279,7 @@ public class SettingsFragment extends Fragment
 
   @Override
   public void setSelectedConfidence(int i) {
-    Spinner spinner = binding.settingsConfList;
-    spinner.setSelection(i);
+    select(binding.settingsConfList, i);
   }
 
   @Override
@@ -283,23 +288,10 @@ public class SettingsFragment extends Fragment
     if (confidences == null) {
       confidences = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsConfList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, confidences);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            microphoneSettingsViewHandler.handleConfidenceSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsConfList,
+        confidences,
+        i -> microphoneSettingsViewHandler.handleConfidenceSelection(i));
   }
 
   @Override
@@ -309,8 +301,7 @@ public class SettingsFragment extends Fragment
 
   @Override
   public void setSelectedAlgorithm(int i) {
-    Spinner spinner = binding.settingsAlgoList;
-    spinner.setSelection(i);
+    select(binding.settingsAlgoList, i);
   }
 
   @Override
@@ -325,8 +316,7 @@ public class SettingsFragment extends Fragment
 
   @Override
   public void setSelectedChordConfidence(int i) {
-    Spinner spinner = binding.settingsChordConfList;
-    spinner.setSelection(i);
+    select(binding.settingsChordConfList, i);
   }
 
   @Override
@@ -335,28 +325,15 @@ public class SettingsFragment extends Fragment
     if (chordConfidences == null) {
       chordConfidences = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsChordConfList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, chordConfidences);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            microphoneSettingsViewHandler.handleChordConfidenceSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsChordConfList,
+        chordConfidences,
+        i -> microphoneSettingsViewHandler.handleChordConfidenceSelection(i));
   }
 
   @Override
   public void setSelectedChordEngine(int i) {
-    binding.settingsChordEngineList.setSelection(i);
+    select(binding.settingsChordEngineList, i);
   }
 
   @Override
@@ -364,23 +341,10 @@ public class SettingsFragment extends Fragment
     if (chordEngines == null) {
       chordEngines = new String[0];
     }
-    Spinner spinner = binding.settingsChordEngineList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, chordEngines);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            microphoneSettingsViewHandler.handleChordEngineSelection((int) id);
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsChordEngineList,
+        chordEngines,
+        i -> microphoneSettingsViewHandler.handleChordEngineSelection(i));
   }
 
   @Override
@@ -395,29 +359,15 @@ public class SettingsFragment extends Fragment
     if (pitches == null) {
       pitches = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsPitchesList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, pitches);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            noteSettingsViewHandler.handleConcertPitchSelection(((int) id));
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsPitchesList,
+        pitches,
+        i -> noteSettingsViewHandler.handleConcertPitchSelection(i));
   }
 
   @Override
   public void setSelectedConcertPitch(int i) {
-    Spinner spinner = binding.settingsPitchesList;
-    spinner.setSelection(i);
+    select(binding.settingsPitchesList, i);
   }
 
   @Override
@@ -426,29 +376,15 @@ public class SettingsFragment extends Fragment
     if (notations == null) {
       notations = new String[0]; // Use an empty array
     }
-    Spinner spinner = binding.settingsNotationList;
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(this.requireContext(), R.layout.spinner_list, notations);
-    adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
-    spinner.setAdapter(adapter);
-    spinner.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            noteSettingsViewHandler.handleNotationSelection(((int) id));
-          }
-
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {
-            // no need
-          }
-        });
+    bindSpinner(
+        binding.settingsNotationList,
+        notations,
+        i -> noteSettingsViewHandler.handleNotationSelection(i));
   }
 
   @Override
   public void setSelectedNotation(int i) {
-    Spinner spinner = binding.settingsNotationList;
-    spinner.setSelection(i);
+    select(binding.settingsNotationList, i);
   }
 
   @Override
