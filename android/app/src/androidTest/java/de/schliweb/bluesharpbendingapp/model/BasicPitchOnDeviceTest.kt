@@ -26,12 +26,14 @@ package de.schliweb.bluesharpbendingapp.model
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchEngine
+import de.schliweb.bluesharpbendingapp.utils.basicpitch.NcnnBasicPitchModelRunner
 import android.util.Log
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
@@ -100,6 +102,62 @@ class BasicPitchOnDeviceTest {
             )
             assertTrue(millis[millis.size / 2] > 0)
         }
+    }
+
+    /**
+     * With more than one thread the native library computes some convolutions in bands
+     * (native/ncnn-bridge/band_convolution.h). That must not change a single value.
+     */
+    @Test
+    fun theThreadCountDoesNotChangeTheNumbers() {
+        // A chord with a sweep on top, so that the pictures are not the same in every row.
+        val audio = DoubleArray(3 * 22050) { i ->
+            val t = i / 22050.0
+            0.3 * sin(2 * PI * 261.63 * t) + 0.2 * sin(2 * PI * 392.0 * t) +
+                0.2 * sin(2 * PI * (300 + 500 * t) * t)
+        }
+        val expected = NcnnBasicPitchModelRunner.fromBundledModel(1).use { it.run(audio, 22050.0) }
+        for (threads in 2..4) {
+            val actual = NcnnBasicPitchModelRunner.fromBundledModel(threads).use { it.run(audio, 22050.0) }
+            assertEquals("note, $threads threads", 0f, largestDifference(expected.note(), actual.note()), 0f)
+            assertEquals("onset, $threads threads", 0f, largestDifference(expected.onset(), actual.onset()), 0f)
+            assertEquals(
+                "contour, $threads threads", 0f, largestDifference(expected.contour(), actual.contour()), 0f)
+        }
+        assertTrue(expected.note().any { row -> row.any { it > 0.5f } })
+    }
+
+    /** Logs the time of one model window for 1 to 4 threads (tag BasicPitchOnDevice). */
+    @Test
+    fun logsTheTimeOfOneWindowByThreadCount() {
+        val audio = chord(44100).let { c -> DoubleArray(22050) { c[it * 2] } }
+        for (threads in 1..4) {
+            NcnnBasicPitchModelRunner.fromBundledModel(threads).use { runner ->
+                repeat(3) { runner.run(audio, 22050.0) }
+                val millis = List(15) {
+                    val start = System.nanoTime()
+                    runner.run(audio, 22050.0)
+                    (System.nanoTime() - start) / 1e6
+                }.sorted()
+                Log.i(
+                    "BasicPitchOnDevice",
+                    "one window, %d threads: median %.1f ms, min %.1f ms, max %.1f ms".format(
+                        threads, millis[millis.size / 2], millis.first(), millis.last()),
+                )
+            }
+        }
+    }
+
+    private fun largestDifference(a: Array<FloatArray>, b: Array<FloatArray>): Float {
+        assertEquals(a.size, b.size)
+        var largest = 0f
+        for (i in a.indices) {
+            assertEquals(a[i].size, b[i].size)
+            for (j in a[i].indices) {
+                largest = maxOf(largest, abs(a[i][j] - b[i][j]))
+            }
+        }
+        return largest
     }
 
     private fun chord(samples: Int): DoubleArray {

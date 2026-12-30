@@ -21,6 +21,8 @@
 #include "datareader.h"
 #include "net.h"
 
+#include "band_convolution.h"
+
 namespace {
 
 struct ScopedUtf {
@@ -90,6 +92,13 @@ JNIEXPORT jlong JNICALL Java_de_schliweb_bluesharpbendingapp_utils_ncnn_NcnnNet_
 
     Loaded* loaded = new Loaded();
     configure(loaded->net, threads);
+#ifdef _OPENMP
+    if (threads > 1) {
+        // Convolutions NCNN would compute on one thread are computed in bands (band_convolution.h).
+        loaded->net.register_custom_layer("Convolution", bluesharp::BandConvolution::create,
+                                          bluesharp::BandConvolution::destroy);
+    }
+#endif
     loaded->weights = ncnn::fastMalloc(static_cast<size_t>(binSize));
     if (!loaded->weights) {
         delete loaded;

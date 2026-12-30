@@ -17,6 +17,8 @@ add_subdirectory("${NCNN_SOURCE_DIR}" ncnn EXCLUDE_FROM_ALL)
 add_library(bluesharp_ncnn SHARED ncnn_jni.cpp)
 target_compile_options(bluesharp_ncnn PRIVATE -fno-rtti -fno-exceptions -fvisibility=hidden
                                               -ffunction-sections -fdata-sections)
+# The bridge has a parallel loop of its own (band_convolution.h); NCNN brings the OpenMP runtime.
+target_compile_options(bluesharp_ncnn PRIVATE -fopenmp)
 target_link_libraries(bluesharp_ncnn PRIVATE ncnn android log)
 target_link_options(bluesharp_ncnn PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL
                                            -Wl,--build-id=none -Wl,-z,max-page-size=16384)
