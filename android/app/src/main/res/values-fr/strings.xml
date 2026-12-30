@@ -61,9 +61,6 @@
     <string name="settings_app_header">Paramètres de l\'application</string>
 
     <!-- Training screen section headers -->
-    <string name="training_note_header">Affichage des notes</string>
-    <string name="training_settings_header">Paramètres d\'entraînement</string>
-    <string name="training_control_header">Contrôle d\'entraînement</string>
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">Guide d\'utilisation</string>
@@ -77,11 +74,11 @@
     <string name="favs_delete">Supprimer le favori</string>
     <string name="favs_delete_confirm">Supprimer ? Cette action est irréversible.</string>
     <string name="favs_add">Enregistrer comme favori</string>
-    <string name="favs_toggle_show">Afficher les favoris</string>
-    <string name="favs_toggle_hide">Masquer les favoris</string>
     <string name="harp_technique_interval">Double note</string>
     <string name="harp_technique_octave">Octave</string>
     <string name="harp_technique_split">Split</string>
     <string name="harp_technique_chord">Accord</string>
     <string name="harp_technique_tongueblock">blocage de langue</string>
+    <string name="action_back">Retour</string>
+    <string name="action_menu">Menu</string>
 </resources>

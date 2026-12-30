@@ -29,8 +29,6 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Process;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import de.schliweb.bluesharpbendingapp.model.harmonica.Harmonica;
 import de.schliweb.bluesharpbendingapp.model.microphone.AbstractMicrophone;
 import de.schliweb.bluesharpbendingapp.model.microphone.Microphone;
@@ -239,7 +237,6 @@ public class MicrophoneAndroid extends AbstractMicrophone {
 
   /** Creates an initialized {@link AudioRecord}, or returns null if that is not possible. */
   @SuppressLint("MissingPermission")
-  @Nullable
   private AudioRecord createAudioRecord() {
     AudioRecord audioRecord = null;
     try {
@@ -262,7 +259,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
     return null;
   }
 
-  private static void release(@Nullable AudioRecord audioRecord) {
+  private static void release(AudioRecord audioRecord) {
     if (audioRecord == null) {
       return;
     }
@@ -345,7 +342,6 @@ public class MicrophoneAndroid extends AbstractMicrophone {
    *     implementation
    */
   @Override
-  @NonNull
   public String[] getSupportedMicrophones() {
     return new String[0];
   }
@@ -364,7 +360,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
    *     remove the current handler
    */
   @Override
-  public void setMicrophoneHandler(@Nullable MicrophoneHandler microphoneHandler) {
+  public void setMicrophoneHandler(MicrophoneHandler microphoneHandler) {
     this.microphoneHandler = microphoneHandler;
   }
 
@@ -381,7 +377,6 @@ public class MicrophoneAndroid extends AbstractMicrophone {
    * @return an empty string, as microphone naming is not supported in the Android implementation
    */
   @Override
-  @NonNull
   public String getName() {
     return "";
   }
@@ -422,7 +417,7 @@ public class MicrophoneAndroid extends AbstractMicrophone {
    * during app start, and also when the chord display was off.
    */
   @Override
-  public void setChordEngine(int engineIndex, @NonNull Harmonica harmonica) {
+  public void setChordEngine(int engineIndex, Harmonica harmonica) {
     requestedChordEngine = engineIndex;
     requestedHarmonica = harmonica;
     chordEngineLoader.execute(this::applyChordEngine);

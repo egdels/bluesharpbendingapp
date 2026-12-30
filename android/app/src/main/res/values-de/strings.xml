@@ -60,9 +60,6 @@
     <string name="settings_app_header">App-Einstellungen</string>
 
     <!-- Training screen section headers -->
-    <string name="training_note_header">Notenanzeige</string>
-    <string name="training_settings_header">Trainingseinstellungen</string>
-    <string name="training_control_header">Trainingssteuerung</string>
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">Benutzerhandbuch</string>
@@ -76,11 +73,11 @@
     <string name="favs_delete">Favorit löschen</string>
     <string name="favs_delete_confirm">Löschen? Dies kann nicht rückgängig gemacht werden.</string>
     <string name="favs_add">Als Favorit speichern</string>
-    <string name="favs_toggle_show">Favoriten anzeigen</string>
-    <string name="favs_toggle_hide">Favoriten ausblenden</string>
     <string name="harp_technique_interval">Doppelgriff</string>
     <string name="harp_technique_octave">Oktave</string>
     <string name="harp_technique_split">Split</string>
     <string name="harp_technique_chord">Akkord</string>
     <string name="harp_technique_tongueblock">Zungenblock</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_menu">Menü</string>
 </resources>

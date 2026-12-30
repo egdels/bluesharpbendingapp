@@ -60,9 +60,6 @@
     <string name="settings_app_header">アプリ設定</string>
 
     <!-- Training screen section headers -->
-    <string name="training_note_header">音符表示</string>
-    <string name="training_settings_header">トレーニング設定</string>
-    <string name="training_control_header">トレーニングコントロール</string>
 
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">ユーザーガイド</string>
@@ -76,11 +73,11 @@
     <string name="favs_delete">お気に入りを削除</string>
     <string name="favs_delete_confirm">削除しますか？ この操作は元に戻せません。</string>
     <string name="favs_add">お気に入りに追加</string>
-    <string name="favs_toggle_show">お気に入りを表示</string>
-    <string name="favs_toggle_hide">お気に入りを非表示</string>
     <string name="harp_technique_interval">重音</string>
     <string name="harp_technique_octave">オクターブ</string>
     <string name="harp_technique_split">スプリット</string>
     <string name="harp_technique_chord">コード</string>
     <string name="harp_technique_tongueblock">タングブロック</string>
+    <string name="action_back">戻る</string>
+    <string name="action_menu">メニュー</string>
 </resources>

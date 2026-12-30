@@ -1,39 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-/*
- * Copyright (c) 2023 Christian Kierdorf
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the “Software”),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
- * sell copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
- * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
- * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
- */
--->
 <resources>
-    <!-- Base colors -->
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <!-- The app's own colours on the system's plain look, light here and dark in values-night. -->
+    <color name="brand">#0061A4</color>
+    <color name="accent">#0061A4</color>
+    <color name="screen">#FDFCFF</color>
+    <color name="text">#1A1C1E</color>
+    <color name="muted">#43474E</color>
+    <color name="outline">#73777F</color>
+    <color name="soft">#EEF0F4</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="press">#330061A4</color>
 
-    <!-- Note colors -->
-    <color name="orange">#FF6A00</color> <!-- Intensiveres Orange -->
-    <color name="blue">#0057FF</color>   <!-- Helleres und stärkeres Blau -->
-    <color name="grey">#5B5A60</color>   <!-- Dunkleres Grau für besseren Kontrast -->
-    <color name="magenta">#E100E1</color>
-
-    <color name="warning">#FFC107</color>
+    <!-- The harp: plain notes, bends when blowing and when drawing, overblows and overdraws, and
+         a note that is part of a chord. The same in the dark. -->
+    <color name="note_plain">#5B5A60</color>
+    <color name="note_blow_bend">#FF6A00</color>
+    <color name="note_draw_bend">#0057FF</color>
+    <color name="note_over">#E100E1</color>
+    <color name="note_chord">#FFC107</color>
+    <color name="on_note">#FFFFFF</color>
+    <color name="on_chord">#1A1C1E</color>
 </resources>

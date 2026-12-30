@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#9ECAFF</color>
+    <color name="accent">#9ECAFF</color>
+    <color name="screen">#1A1C1E</color>
+    <color name="text">#E2E2E6</color>
+    <color name="muted">#C3C7CF</color>
+    <color name="outline">#8D9199</color>
+    <color name="soft">#26282C</color>
+    <color name="on_brand">#003258</color>
+    <color name="press">#339ECAFF</color>
+</resources>

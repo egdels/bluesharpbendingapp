@@ -25,7 +25,6 @@ package de.schliweb.bluesharpbendingapp.service;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import androidx.annotation.NonNull;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -42,7 +41,7 @@ public class SharedPreferencesSettingsStore implements SettingsStore {
    *
    * @param context any context; the application context is used
    */
-  public SharedPreferencesSettingsStore(@NonNull Context context) {
+  public SharedPreferencesSettingsStore(Context context) {
     this.preferences =
         context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
   }
