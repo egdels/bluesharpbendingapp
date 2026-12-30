@@ -16,7 +16,7 @@ runs:
 
     - name: Restore ONNX Runtime build
       id: cache
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           android/app/src/main/jniLibs
@@ -34,7 +34,7 @@ runs:
 
     - name: Set up Python
       if: steps.cache.outputs.cache-hit != 'true'
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
       with:
         python-version: '3.11'
 
@@ -66,8 +66,27 @@ runs:
       shell: bash
       run: ./scripts/build_onnxruntime_android.sh
 
-    - name: Show ONNX Runtime libraries
+    # Without these files the app still builds - without Basic Pitch. A release must not get
+    # that far unnoticed, whether the files come from the build or from the cache.
+    - name: Verify ONNX Runtime libraries
       shell: bash
       run: |
         ls -la android/app/libs/
-        find android/app/src/main/jniLibs -name '*.so' -exec ls -la {} \;
+        missing=0
+        if ! ls android/app/libs/onnxruntime-*.jar >/dev/null 2>&1; then
+          echo "::error::ONNX Runtime jar is missing in android/app/libs"
+          missing=1
+        fi
+        for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+          for lib in libonnxruntime.so libonnxruntime4j_jni.so; do
+            f="android/app/src/main/jniLibs/$abi/$lib"
+            if [ -s "$f" ]; then
+              ls -la "$f"
+              sha256sum "$f"
+            else
+              echo "::error::$f is missing or empty"
+              missing=1
+            fi
+          done
+        done
+        exit $missing

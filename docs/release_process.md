@@ -1,104 +1,46 @@
-# Release Process Documentation
+# Release Process
 
-This document describes the release process for the Bluesharp Bending App across all platforms.
+A release is made by pushing a version tag. GitHub Actions builds, signs and publishes the Android
+app and the desktop installers for that tag; there are no Fastlane lanes (the `fastlane/` folder
+only holds the store metadata and changelogs).
 
-## Prerequisites
+## Steps
 
-Before starting a release, ensure you have the following:
+1. **Version.** Set the new version in both places; they must agree with the tag, otherwise the
+   release workflow stops:
+   - `build.gradle`: `version = 'X.Y.Z'`
+   - `android/app/build.gradle`: `versionCode = X*10000 + Y*100 + Z` (3.9.0 -> 30900)
+2. **Changelogs.** Add `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for every
+   locale (en-US, de-DE, es-ES, fr-FR, ja-JP, zh-CN).
+3. **ONNX Runtime.** If the ONNX Runtime submodule was updated, follow
+   `docs/onnxruntime-android.md` (version in the build script, licence texts in
+   `third_party_licenses/onnxruntime/`, F-Droid recipe).
+4. **Commit and push** to `master`, wait for the *Code Quality* and *Build on Push* workflows.
+5. **Tag.** `git tag vX.Y.Z && git push origin vX.Y.Z`. Only tags of the form `vX.Y.Z` start a
+   release; there are no suffixes such as `-rc1`.
 
-1. Fastlane installed (`gem install fastlane`)
-2. All required environment variables set:
-   - `KEYSTORE_PATH`: Path to the Android keystore
-   - `KEYSTORE_PASSWORD`: Password for the keystore
-   - `KEYSTORE_ALIAS`: Alias for the key in the keystore
-   - `KEY_PASSWORD`: Password for the key
-   - `GITHUB_API_TOKEN`: GitHub API token for creating releases
+## What the tag starts
 
-## Release Commands
+- **`android-release.yml`** checks that the tag matches the version in the repository, builds the
+  ONNX Runtime libraries (or takes them from the cache and verifies them), builds the signed APK
+  and AAB and attaches them with their SHA-256 checksums to the GitHub release. The tagged source
+  is built unchanged: F-Droid builds the same tag and compares its APK with this one
+  (reproducible build).
+- **`jpackage-release.yml`** builds the desktop installers and attaches them to the same release.
 
-### Release All Platforms
+The release signing key is used only by `android-release.yml`. Builds on push are unsigned.
 
-To release all platforms at once with a single command:
+## After the release
 
-```bash
-fastlane release_all [version_type:patch]
-```
-
-This command will:
-1. Increment the version in the root build.gradle file
-2. Generate release notes based on Git commits since the last tag
-3. Build and release the Android app to Google Play
-4. Build and release the desktop app to GitHub
-
-The `version_type` parameter can be one of:
-- `patch`: Increment the patch version (e.g., 1.2.3 -> 1.2.4) - default
-- `minor`: Increment the minor version (e.g., 1.2.3 -> 1.3.0)
-- `major`: Increment the major version (e.g., 1.2.3 -> 2.0.0)
-
-### Platform-Specific Releases
-
-If you need to release only a specific platform, you can use the following commands:
-
-#### Android Release
-
-```bash
-fastlane android release [version_type:patch]
-```
-
-This command will:
-1. Increment the version in the root build.gradle file
-2. Increment the Android versionCode
-3. Build a signed AAB and APK
-4. Generate release notes
-5. Create a Git tag and GitHub release
-6. Deploy to Google Play Store
-
-#### Mac/Desktop Release
-
-```bash
-fastlane mac release [version_type:patch]
-```
-
-This command will:
-1. Increment the version in the root build.gradle file
-2. Build the desktop package
-3. Generate release notes
-4. Create a Git tag and GitHub release
-
-## Manual Steps
-
-If you need more control over the release process, you can use the individual lanes:
-
-### Android
-
-- `fastlane android prepare_release [version_type:patch]`: Increments version and builds the app
-- `fastlane android tag_and_push_bundle`: Creates a Git tag and GitHub release
-- `fastlane android deploy`: Deploys to Google Play Store
-
-### Mac/Desktop
-
-- `fastlane mac prepare_release [version_type:patch]`: Increments version and builds the package
-- `fastlane mac build_release_package_and_push_to_tag`: Creates a Git tag and GitHub release
-
-## Release Notes
-
-Release notes are automatically generated based on Git commits since the last tag. Commits are categorized as follows:
-
-- **What's New**: Commits starting with "feat", "feature", or "add"
-- **Fixes**: Commits starting with "fix", "bug", or "issue"
-- **Other Changes**: All other commits
-
-Release notes are saved to:
-- `fastlane/metadata/changelogs/{version}.txt` (for all platforms)
-- `fastlane/metadata/android/en-US/changelogs/{version}.txt` (for Android)
-- `fastlane/metadata/desktop/changelogs/{version}.txt` (for desktop)
+- Google Play is not updated by these workflows; the AAB attached to the release is the bundle
+  for it.
+- F-Droid picks up the tag on its own. If the build recipe has to change (for example for a new
+  ONNX Runtime version), update it in fdroiddata.
 
 ## Troubleshooting
 
-If a release fails, check the Fastlane logs for details. Common issues include:
-
-- Missing environment variables
-- Failed builds
-- Failed uploads to Google Play or GitHub
-
-You can retry individual steps using the platform-specific lanes mentioned above.
+- *Tag does not match version*: the tag was pushed before the version bump was committed. Delete
+  the tag, fix the version, tag again.
+- *ONNX Runtime library missing*: the build or the cache did not produce all libraries; re-run the
+  workflow. A release without them would ship without Basic Pitch and would not match the F-Droid
+  build.

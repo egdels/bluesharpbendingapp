@@ -3,7 +3,7 @@ name: Build and Release
 on:
   push:
     tags:
-      - 'v*.*.*'  # Triggers on tags like v1.0.0, v1.2.3, etc.
+      - 'v[0-9]+.[0-9]+.[0-9]+'  # v1.0.0, v1.2.3; no suffixes such as -rc1
 
 permissions:
   contents: write
@@ -14,47 +14,45 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           gradle-version: wrapper
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Extract version from tag
+      # The tag must match the version in the repository. The files are not rewritten here: F-Droid
+      # builds the tagged source as it is, and its APK must be identical to the one built here.
+      - name: Check that the tag matches the version in the repository
         id: extract_version
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-          echo "Building version: $VERSION"
-          
-          # Calculate versionCode (e.g., "1.2.3" -> 10203)
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag $TAG is not of the form v<major>.<minor>.<patch>"
+            exit 1
+          fi
           IFS='.' read -r major minor patch <<< "$VERSION"
-          VERSION_CODE=$((major * 10000 + minor * 100 + patch))
-          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_OUTPUT
-          echo "Calculated versionCode: $VERSION_CODE"
+          VERSION_CODE=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
 
-      - name: Update version in build.gradle for GitHub release
-        run: |
-          # Update both versionCode and versionName for GitHub builds
-          sed -i "s/versionCode = [0-9]*/versionCode = ${{ steps.extract_version.outputs.VERSION_CODE }}/" android/app/build.gradle
-          sed -i "s/versionName = .*/versionName = \"${{ steps.extract_version.outputs.VERSION }}\"/" android/app/build.gradle
-          
-          # Also update gradle.properties for consistency
-          echo "version=${{ steps.extract_version.outputs.VERSION }}" > gradle.properties.tmp
-          grep -v '^version=' gradle.properties >> gradle.properties.tmp || true
-          mv gradle.properties.tmp gradle.properties
-          echo "Updated gradle.properties:"
-          cat gradle.properties
+          REPO_VERSION=$(sed -n "s/^ *version = '\(.*\)'.*/\1/p" build.gradle | head -1)
+          REPO_VERSION_CODE=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' android/app/build.gradle | head -1)
+          echo "Tag: $VERSION ($VERSION_CODE), repository: $REPO_VERSION ($REPO_VERSION_CODE)"
+          if [ "$REPO_VERSION" != "$VERSION" ] || [ "$REPO_VERSION_CODE" != "$VERSION_CODE" ]; then
+            echo "::error::Tag $TAG does not match version '$REPO_VERSION' / versionCode '$REPO_VERSION_CODE' in the repository"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build ONNX Runtime for Android (Basic Pitch)
         uses: ./.github/actions/build-onnxruntime-android
@@ -75,6 +73,11 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
 
+      # Remove the key as soon as it is no longer needed, before any further step runs.
+      - name: Remove keystore
+        if: always()
+        run: rm -f android/keystore.jks
+
       - name: List all APK files after build
         run: find android/app/build/outputs/ -type f -name "*.apk"
 
@@ -91,45 +94,44 @@ jobs:
           sha256sum android-release.aab > android-release.aab.sha256
 
       - name: Create Release Notes
-        id: release_notes
+        env:
+          VERSION: ${{ steps.extract_version.outputs.VERSION }}
         run: |
-          echo "RELEASE_NOTES<<EOF" >> $GITHUB_OUTPUT
-          echo "## Lets Bend v${{ steps.extract_version.outputs.VERSION }}" >> $GITHUB_OUTPUT
-          echo "" >> $GITHUB_OUTPUT
-          echo "### Downloads" >> $GITHUB_OUTPUT
-          echo "- **APK**: For direct installation (sideloading)" >> $GITHUB_OUTPUT
-          echo "- **AAB**: For Google Play Store and other app stores" >> $GITHUB_OUTPUT
-          echo "" >> $GITHUB_OUTPUT
-          echo "### Verification" >> $GITHUB_OUTPUT
-          echo "Both files include SHA256 checksums for integrity verification." >> $GITHUB_OUTPUT
-          echo "" >> $GITHUB_OUTPUT
-          echo "### Changelog" >> $GITHUB_OUTPUT
-          if [ -f "CHANGELOG.md" ]; then
-            # Extract changelog section for this version
-            awk '/^## \['"${{ steps.extract_version.outputs.VERSION }}"'\]/{flag=1;next}/^## \[/{flag=0}flag' CHANGELOG.md >> $GITHUB_OUTPUT
-          else
-            echo "See commit history for detailed changes." >> $GITHUB_OUTPUT
-          fi
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "## Lets Bend v$VERSION"
+            echo
+            echo "### Downloads"
+            echo "- **APK**: For direct installation (sideloading)"
+            echo "- **AAB**: For Google Play Store and other app stores"
+            echo
+            echo "### Verification"
+            echo "Both files include SHA256 checksums for integrity verification."
+            echo
+            echo "### Changelog"
+            if [ -f "CHANGELOG.md" ]; then
+              # Extract changelog section for this version
+              awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {flag=1; next} /^## \[/ {flag=0} flag' CHANGELOG.md
+            else
+              echo "See commit history for detailed changes."
+            fi
+          } > release-notes.md
 
+      # The GitHub CLI of the runner instead of a third-party action: nothing foreign runs with
+      # write access to the repository.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.extract_version.outputs.VERSION }}
-          name: v${{ steps.extract_version.outputs.VERSION }}
-          body: ${{ steps.release_notes.outputs.RELEASE_NOTES }}
-          draft: false
-          prerelease: false
-          files: |
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          FILES=(
             android/app/build/outputs/apk/release/android-release.apk
             android/app/build/outputs/apk/release/android-release.apk.sha256
             android/app/build/outputs/bundle/release/android-release.aab
             android/app/build/outputs/bundle/release/android-release.aab.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Clean up keystore
-        if: always()
-        run: |
-          rm -f android/keystore.jks
-          echo "Keystore cleaned up"
+          )
+          # The desktop workflow runs for the same tag and may have created the release already.
+          if gh release view "$TAG" >/dev/null 2>&1 \
+            || ! gh release create "$TAG" --title "$TAG" --notes-file release-notes.md --verify-tag; then
+            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
+          fi
+          gh release upload "$TAG" "${FILES[@]}" --clobber
