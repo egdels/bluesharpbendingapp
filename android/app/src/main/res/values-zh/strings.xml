@@ -38,7 +38,8 @@
     <string name="settings_screenlock_label">保持屏幕常亮</string>
     <string name="permission_information_message">为了正确使用应用程序，需要访问麦克风。如有疑问，请查看此应用程序的隐私政策。
     </string>
-    <string name="permission_information_title">信息</string>
+    <string name="permission_microphone_title">麦克风访问权限</string>
+    <string name="permission_denied_title">麦克风已被禁用</string>
     <string name="permission_information_button_label">仍然继续</string>
     <string name="permission_request_button">允许使用麦克风</string>
     <string name="permission_settings_button">打开设置</string>
@@ -64,6 +65,7 @@
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">用户指南</string>
     <string name="about_licenses">开源许可</string>
+    <string name="about_privacy_policy">隐私政策</string>
     <string name="show_chord_experimental">显示和弦（实验性）</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">已保存到收藏夹</string>

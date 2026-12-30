@@ -38,7 +38,8 @@
     <string name="settings_screenlock_label">Mantener pantalla encendida</string>
     <string name="permission_information_message">Para utilizar correctamente la aplicación, es necesario el acceso al micrófono. Si tiene dudas, consulte la política de privacidad de esta aplicación.
     </string>
-    <string name="permission_information_title">Información</string>
+    <string name="permission_microphone_title">Acceso al micrófono</string>
+    <string name="permission_denied_title">Micrófono bloqueado</string>
     <string name="permission_information_button_label">Continuar de todos modos</string>
     <string name="permission_request_button">Permitir micrófono</string>
     <string name="permission_settings_button">Abrir ajustes</string>
@@ -64,6 +65,7 @@
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">Guía de usuario</string>
     <string name="about_licenses">Licencias de código abierto</string>
+    <string name="about_privacy_policy">Política de privacidad</string>
     <string name="show_chord_experimental">Mostrar acorde (Experimental)</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">Guardado como favorito</string>

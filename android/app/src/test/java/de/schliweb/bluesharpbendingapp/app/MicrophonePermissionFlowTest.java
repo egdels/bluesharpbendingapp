@@ -24,7 +24,9 @@
 package de.schliweb.bluesharpbendingapp.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -99,6 +101,40 @@ public class MicrophonePermissionFlowTest {
         Shadows.shadowOf(activity).getLastRequestedPermission();
     assertNotNull("the button requests the permission", request);
     assertEquals(Manifest.permission.RECORD_AUDIO, request.requestedPermissions[0]);
+  }
+
+  @Test
+  public void theExplanationLeadsToThePrivacyPolicyAndStaysOpen() {
+    setRationale(true);
+    MainActivity activity = start();
+    AlertDialog dialog = latestDialog();
+
+    dialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+    idle();
+
+    Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
+    assertNotNull("the privacy policy is opened", started);
+    assertEquals(Intent.ACTION_VIEW, started.getAction());
+    assertEquals(AboutScreen.PRIVACY_POLICY, started.getDataString());
+    assertTrue("the question is still to be answered", dialog.isShowing());
+    assertNull(Shadows.shadowOf(activity).getLastRequestedPermission());
+  }
+
+  @Test
+  public void theExplanationComesBackWhenTheActivityIsCreatedAnew() {
+    setRationale(true);
+    org.robolectric.android.controller.ActivityController<MainActivity> controller =
+        Robolectric.buildActivity(MainActivity.class).setup();
+    idle();
+    AlertDialog first = latestDialog();
+
+    controller.recreate();
+    idle();
+
+    assertFalse("closed with its activity", first.isShowing());
+    AlertDialog second = latestDialog();
+    assertNotSame(first, second);
+    assertNotNull(second.getButton(DialogInterface.BUTTON_NEUTRAL));
   }
 
   @Test

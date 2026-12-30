@@ -38,7 +38,8 @@
     <string name="settings_screenlock_label">画面をオンのままにする</string>
     <string name="permission_information_message">アプリケーションを正しく使用するには、マイクへのアクセスが必要です。ご不明な点がある場合は、このアプリケーションのプライバシーポリシーをご確認ください。
     </string>
-    <string name="permission_information_title">情報</string>
+    <string name="permission_microphone_title">マイクへのアクセス</string>
+    <string name="permission_denied_title">マイクがブロックされています</string>
     <string name="permission_information_button_label">とにかく続行</string>
     <string name="permission_request_button">マイクを許可</string>
     <string name="permission_settings_button">設定を開く</string>
@@ -64,6 +65,7 @@
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">ユーザーガイド</string>
     <string name="about_licenses">オープンソースライセンス</string>
+    <string name="about_privacy_policy">プライバシーポリシー</string>
     <string name="show_chord_experimental">コードを表示（実験的）</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">お気に入りに保存しました</string>

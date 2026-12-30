@@ -39,7 +39,8 @@
     <string name="permission_information_message">Pour utiliser correctement l\'application, l\'accès au microphone est
         nécessaire. Si vous avez des doutes, consultez la politique de confidentialité de cette application.
     </string>
-    <string name="permission_information_title">Information</string>
+    <string name="permission_microphone_title">Accès au microphone</string>
+    <string name="permission_denied_title">Microphone bloqué</string>
     <string name="permission_information_button_label">Continuer quand même</string>
     <string name="permission_request_button">Autoriser le microphone</string>
     <string name="permission_settings_button">Ouvrir les paramètres</string>
@@ -65,6 +66,7 @@
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">Guide d\'utilisation</string>
     <string name="about_licenses">Licences open source</string>
+    <string name="about_privacy_policy">Politique de confidentialité</string>
     <string name="show_chord_experimental">Afficher accord (Expérimental)</string>
     <!-- Favorites (fallback to English until translated) -->
     <string name="favs_saved">Enregistré comme favori</string>

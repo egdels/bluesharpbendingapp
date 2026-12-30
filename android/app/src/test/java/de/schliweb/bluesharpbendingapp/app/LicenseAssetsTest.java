@@ -52,6 +52,39 @@ public class LicenseAssetsTest {
     assertTrue(read("2_LetsBend_NOTICE.txt").contains("built from source"));
   }
 
+  @Test
+  public void everyPackagedTextHasATitleOfItsOwn() throws IOException {
+    Context context = RuntimeEnvironment.getApplication();
+    for (String file : context.getAssets().list("licenses")) {
+      String title = AboutScreen.title(file);
+      assertTrue(file + " is called " + title, title.contains(" – "));
+    }
+    assertEquals("NCNN – BSD 3-Clause License", AboutScreen.title("5_NCNN_LICENSE.txt"));
+    assertEquals("Other LICENSE", AboutScreen.title("6_Other_LICENSE.txt"));
+  }
+
+  @Test
+  public void aTextIsMadeToFitANarrowDialog() {
+    String text =
+        "Tencent is pleased to support the open source community by making ncnn\n"
+            + "available.\n"
+            + "\n"
+            + "Short line\n"
+            + "next\n"
+            + "------------------------------------------------------------------------\n"
+            + "  1. An indented line that is long enough to be taken for a paragraph line\n"
+            + "  2. stays";
+    assertEquals(
+        "Tencent is pleased to support the open source community by making ncnn available.\n"
+            + "\n"
+            + "Short line\n"
+            + "next\n"
+            + "--------------------\n"
+            + "  1. An indented line that is long enough to be taken for a paragraph line\n"
+            + "  2. stays",
+        AboutScreen.readable(text));
+  }
+
   private static String read(String file) throws IOException {
     Context context = RuntimeEnvironment.getApplication();
     try (InputStream in = context.getAssets().open("licenses/" + file)) {

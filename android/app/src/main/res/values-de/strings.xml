@@ -38,7 +38,8 @@
     <string name="settings_screenlock_label">Bildschirm eingeschaltet lassen</string>
     <string name="permission_information_message">Um die Anwendung richtig nutzen zu können, ist der Zugriff auf das Mikrofon erforderlich. Bei Bedenken überprüfen Sie bitte die Datenschutzrichtlinie dieser Anwendung.
     </string>
-    <string name="permission_information_title">Information</string>
+    <string name="permission_microphone_title">Zugriff auf das Mikrofon</string>
+    <string name="permission_denied_title">Mikrofon gesperrt</string>
     <string name="permission_information_button_label">Trotzdem fortfahren</string>
     <string name="permission_request_button">Mikrofon erlauben</string>
     <string name="permission_settings_button">Einstellungen öffnen</string>
@@ -64,6 +65,7 @@
     <string name="tuning_key_info_format">%2$s • %1$s</string>
     <string name="about_user_guide">Benutzerhandbuch</string>
     <string name="about_licenses">Open-Source-Lizenzen</string>
+    <string name="about_privacy_policy">Datenschutzerklärung</string>
     <string name="show_chord_experimental">Zeige Akkorde (experimentell)</string>
     <!-- Favoriten -->
     <string name="favs_saved">Als Favorit gespeichert</string>

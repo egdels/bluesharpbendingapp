@@ -28,6 +28,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
@@ -465,14 +466,19 @@ public final class MainActivity extends Activity implements MainWindow {
         Ui.show(
             this,
             new AlertDialog.Builder(this)
-                .setTitle(R.string.permission_information_title)
+                .setTitle(R.string.permission_microphone_title)
                 .setMessage(R.string.permission_information_message)
                 .setCancelable(false)
                 .setPositiveButton(
                     R.string.permission_request_button, (dialog, which) -> askForMicrophone())
                 .setNegativeButton(
                     R.string.permission_information_button_label,
-                    (dialog, which) -> dialog.cancel()));
+                    (dialog, which) -> dialog.cancel())
+                .setNeutralButton(R.string.about_privacy_policy, null));
+    // The text refers to the privacy policy: it is one touch away, and the question stays open.
+    explanation
+        .getButton(DialogInterface.BUTTON_NEUTRAL)
+        .setOnClickListener(v -> AboutScreen.open(this, AboutScreen.PRIVACY_POLICY));
   }
 
   private void tellMicrophoneIsBlocked() {
@@ -482,7 +488,7 @@ public final class MainActivity extends Activity implements MainWindow {
     Ui.show(
         this,
         new AlertDialog.Builder(this)
-            .setTitle(R.string.permission_information_title)
+            .setTitle(R.string.permission_denied_title)
             .setMessage(R.string.permission_denied_message)
             .setPositiveButton(
                 R.string.permission_settings_button,
