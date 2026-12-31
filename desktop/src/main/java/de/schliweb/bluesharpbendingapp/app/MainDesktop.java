@@ -97,9 +97,13 @@ public class MainDesktop extends Application {
                 }
               });
 
-      try (InputStream icon = MainDesktop.class.getResourceAsStream("/ic_launcher_round.png")) {
-        if (icon != null) {
-          stage.getIcons().add(new Image(icon));
+      // Not on the Mac: there the Dock shows the icon of the app's package, drawn like every other
+      // app's, and an icon set here would take its place while the app runs.
+      if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")) {
+        try (InputStream icon = MainDesktop.class.getResourceAsStream("/ic_launcher_round.png")) {
+          if (icon != null) {
+            stage.getIcons().add(new Image(icon));
+          }
         }
       }
       stage.setScene(scene);
