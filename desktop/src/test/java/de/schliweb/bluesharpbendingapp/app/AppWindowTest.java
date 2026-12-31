@@ -175,6 +175,45 @@ class AppWindowTest {
     assertFalse(Fx.call(save::isVisible), "saved already: nothing to save");
   }
 
+  /** Whether a line of the favourites lies in what the list shows, not below its edge. */
+  private boolean isSeen(String id) {
+    Button name = app.find(id);
+    VBox rows = app.find("favorites-rows");
+    return Fx.call(
+        () -> {
+          javafx.geometry.Bounds line = name.localToScene(name.getBoundsInLocal());
+          // The lines are cut to their parent, which is what the list shows of them.
+          javafx.scene.Node shown = rows.getParent();
+          javafx.geometry.Bounds seen = shown.localToScene(shown.getLayoutBounds());
+          return line.getHeight() > 10
+              && seen.getMinY() <= line.getMinY() + 0.5
+              && seen.getMaxY() >= line.getMaxY() - 0.5;
+        });
+  }
+
+  @Test
+  void aSavedFavoriteIsSeenInTheSheetAtOnce() {
+    saveFavorite(null);
+    Fx.settle();
+    assertTrue(isSeen("favorite-0"), "the first, right after it was saved");
+
+    // A second one, for another key.
+    app.press("favorites-ok");
+    int key = app.graph.model().getStoredKeyIndex();
+    Fx.run(() -> app.graph.harp().handleKeySelection(key + 1));
+    Fx.until(() -> app.graph.model().getStoredKeyIndex() == key + 1);
+    Fx.run(() -> app.window.favorites().manage());
+    Fx.settle();
+    assertTrue(isSeen("favorite-0"), "the first, when the sheet is opened again");
+
+    app.press("favorites-save");
+    app.press("favorite-save-ok");
+    Fx.until(() -> app.graph.favorites().load().size() == 2);
+    Fx.settle();
+    assertTrue(isSeen("favorite-0"), "the first, after the second was saved");
+    assertTrue(isSeen("favorite-1"), "the second, right after it was saved");
+  }
+
   @Test
   void aFavoriteCanBeSavedUnderAnotherName() {
     saveFavorite("Blues in C");

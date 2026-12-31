@@ -28,7 +28,6 @@ import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica;
 import de.schliweb.bluesharpbendingapp.utils.HarpNames;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.util.List;
-import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -49,6 +48,9 @@ final class Favorites {
 
   /** The holes of the harps the app knows; part of what makes a favourite. */
   private static final Integer HOLES = 10;
+
+  /** The height of the list from which it scrolls. */
+  private static final double MAX_HEIGHT = 320;
 
   private static final String[] EDIT = {
     "M4.5,19.5 L5.3,15.6 L15.9,5 a1.6,1.6 0 0 1 2.3,0 l0.8,0.8 a1.6,1.6 0 0 1 0,2.3 L8.4,18.7 Z",
@@ -159,12 +161,20 @@ final class Favorites {
   Sheet manage() {
     VBox rows = new VBox();
     rows.setId("favorites-rows");
-    ScrollPane scroll = new ScrollPane(rows);
+    // As high as its lines, up to a height from which it scrolls. Asked of the lines themselves
+    // whenever the sheet is laid out: the height they have at the moment lags a step behind, and a
+    // favourite just saved was hidden below the edge.
+    ScrollPane scroll =
+        new ScrollPane(rows) {
+          @Override
+          protected double computePrefHeight(double width) {
+            double lines = rows.prefHeight(width) + snappedTopInset() + snappedBottomInset() + 2;
+            return Math.min(MAX_HEIGHT, Math.ceil(lines));
+          }
+        };
     scroll.setFitToWidth(true);
     scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-    // As high as its lines, up to a height from which it scrolls.
     scroll.setMinHeight(0);
-    scroll.prefHeightProperty().bind(Bindings.min(320, rows.heightProperty().add(2)));
     Sheet sheet = new Sheet(layers, "favorites", Texts.get("favorites.title"), scroll).width(440);
     Button save = sheet.lasting("favorites-save", Texts.get("favorites.save"), null);
     save.setOnAction(event -> askToSave(() -> fill(sheet, rows, save)));
