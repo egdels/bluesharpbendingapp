@@ -30,8 +30,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import de.schliweb.bluesharpbendingapp.benchmark.RecordingBenchmark.Detector;
 import de.schliweb.bluesharpbendingapp.benchmark.RecordingBenchmark.Piece;
+import de.schliweb.bluesharpbendingapp.model.microphone.AudioSignalFilter;
 import de.schliweb.bluesharpbendingapp.utils.McLeodPitchDetector;
 import de.schliweb.bluesharpbendingapp.utils.PitchDetector;
+import de.schliweb.bluesharpbendingapp.utils.YinMethod;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.BasicPitchOutput;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.NcnnBasicPitchModelRunner;
 import java.io.IOException;
@@ -53,6 +55,109 @@ class RecordingBenchmarkTest {
   }
 
   /** One of the app's detectors, told the range of the harp as the app tells it. */
+  /** A detector as the microphone classes ask it, with the confidence threshold applied. */
+  static Detector app(String algorithm, double sure) {
+    return classic(
+        algorithm,
+        (f, sr) ->
+            sure(
+                "MPM".equals(algorithm)
+                    ? PitchDetector.detectPitchMPM(f, sr)
+                    : "YIN".equals(algorithm)
+                        ? PitchDetector.detectPitchYIN(f, sr)
+                        : PitchDetector.detectPitchHybrid(f, sr),
+                sure));
+  }
+
+  /**
+   * What the desktop microphone does before it asks a detector: 16-bit samples in frames of a tenth
+   * of a second, every half of that; optionally its high-pass filter; its gate; and the last 2048
+   * samples for the detector.
+   */
+  static Detector desktop(String name, Detector inner, boolean highPass) {
+    return new Detector() {
+      private final AudioSignalFilter filter = new AudioSignalFilter();
+      private final double[] buffer = new double[2 * RecordingBenchmark.HOP];
+      private final double[] cut = new double[RecordingBenchmark.FRAME];
+      private double[] heard;
+      private int end;
+
+      @Override
+      public String name() {
+        return name;
+      }
+
+      @Override
+      public void start(double minFrequency, double maxFrequency, int sampleRate) {
+        inner.start(minFrequency, maxFrequency, sampleRate);
+        filter.reset();
+      }
+
+      @Override
+      public void hear(double[] samples, int from, int to) {
+        heard = samples;
+        end = to;
+      }
+
+      @Override
+      public double detect(double[] frame) {
+        int start = end - buffer.length;
+        for (int i = 0; i < buffer.length; i++) {
+          double sample = start + i >= 0 ? heard[start + i] : 0.0;
+          buffer[i] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768.0))) / 32768.0;
+        }
+        if (highPass) {
+          filter.applyHighPassFilter(buffer);
+        }
+        if (filter.isBelowNoiseGate(PitchDetector.calcRMS(buffer))) {
+          return -1;
+        }
+        System.arraycopy(buffer, buffer.length - cut.length, cut, 0, cut.length);
+        return inner.detect(cut);
+      }
+    };
+  }
+
+  /**
+   * What the Android microphone does: frames as long as the phone's buffer, each given whole to the
+   * detector, and none from a frame quieter than its gate.
+   */
+  static Detector android(String name, Detector inner, int samples, double gate) {
+    return new Detector() {
+      private final double[] cut = new double[samples];
+      private double[] heard;
+      private int end;
+
+      @Override
+      public String name() {
+        return name;
+      }
+
+      @Override
+      public void start(double minFrequency, double maxFrequency, int sampleRate) {
+        inner.start(minFrequency, maxFrequency, sampleRate);
+      }
+
+      @Override
+      public void hear(double[] heardSamples, int from, int to) {
+        heard = heardSamples;
+        end = to;
+      }
+
+      @Override
+      public double detect(double[] frame) {
+        for (int i = 0; i < samples; i++) {
+          int at = end - samples + i;
+          cut[i] = at >= 0 ? heard[at] : 0.0;
+        }
+        if (PitchDetector.calcRMS(cut) < gate) {
+          return -1;
+        }
+        return inner.detect(cut);
+      }
+    };
+  }
+
   private static double sure(PitchDetector.PitchDetectionResult result, double sure) {
     return result.confidence() < sure ? -1 : result.pitch();
   }
@@ -85,7 +190,21 @@ class RecordingBenchmarkTest {
     detectors.add(classic("YIN", (f, sr) -> PitchDetector.detectPitchYIN(f, sr).pitch()));
     detectors.add(classic("MPM", (f, sr) -> PitchDetector.detectPitchMPM(f, sr).pitch()));
     detectors.add(classic("Hybrid", (f, sr) -> PitchDetector.detectPitchHybrid(f, sr).pitch()));
-    // As the app asks them: a pitch counts only if the detector is as sure as the settings want.
+    for (double margin : new double[] {0.02, 0.03, 0.05, 0.08}) {
+      detectors.add(yin("Yin +" + margin, margin, 0.7));
+    }
+    // The detectors behind what the apps do to the sound before they ask them.
+    for (String algorithm : new String[] {"MPM", "Hybrid"}) {
+      for (double sure : new double[] {0.95, 0.7}) {
+        String tail = " " + algorithm + " sure " + sure;
+        detectors.add(desktop("Desktop only cut" + tail, app(algorithm, sure), false));
+        detectors.add(desktop("Desktop" + tail, app(algorithm, sure), true));
+        for (int samples : new int[] {1024, 1768, 3536}) {
+          detectors.add(android("Android " + samples + tail, app(algorithm, sure), samples, 0.01));
+        }
+        detectors.add(android("Android 1768 gate 0.001" + tail, app(algorithm, sure), 1768, 0.001));
+      }
+    }
     for (double sure : new double[] {0.9, 0.85, 0.8, 0.75}) {
       detectors.add(
           classic("MPM sure " + sure, (f, sr) -> sure(PitchDetector.detectPitchMPM(f, sr), sure)));
@@ -184,6 +303,32 @@ class RecordingBenchmarkTest {
           }
           return sum / (to - from);
         };
+      }
+    };
+  }
+
+  static Detector yin(String name, double margin, double sure) {
+    YinMethod method = new YinMethod().margin(margin).maxDip(1 - sure);
+    return new Detector() {
+      private double min;
+      private double max;
+      private int rate;
+
+      @Override
+      public String name() {
+        return name;
+      }
+
+      @Override
+      public void start(double minFrequency, double maxFrequency, int sampleRate) {
+        min = minFrequency;
+        max = maxFrequency;
+        rate = sampleRate;
+      }
+
+      @Override
+      public double detect(double[] frame) {
+        return method.detect(frame, rate, min, max).pitch();
       }
     };
   }

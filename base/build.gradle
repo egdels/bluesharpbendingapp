@@ -68,6 +68,8 @@ tasks.register('recordingBenchmark', Test) {
     // writes down every frame a detector got wrong.
     systemProperty 'recordings.detectors', project.findProperty('detectors') ?: ''
     systemProperty 'recordings.quick', project.hasProperty('quick')
+    // -Prange=lowest or highest gives the detectors the range the app sets for a harp.
+    if (project.hasProperty('range')) { systemProperty 'recordings.range', project.property('range') }
     if (project.hasProperty('keys')) { systemProperty 'recordings.keys', project.property('keys') }
     systemProperty 'recordings.mistakes', project.findProperty('mistakes') ?: ''
     systemProperty 'recordingBenchmark.reportDir', layout.buildDirectory.dir('reports/recording-benchmark').get().asFile.absolutePath

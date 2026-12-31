@@ -99,6 +99,9 @@ public final class RecordingBenchmark {
    */
   static List<String> mistakes;
 
+  /** Which range the detectors are given for a piece: "wide", "lowest" or "highest". */
+  static String range = System.getProperty("recordings.range", "wide");
+
   private RecordingBenchmark() {}
 
   /** One piece in one key. */
@@ -118,9 +121,20 @@ public final class RecordingBenchmark {
       if (high == 0) {
         return new double[] {80, 4000};
       }
-      // A harp spans three octaves; bends reach below its lowest note.
-      double min = low * 0.85;
-      return new double[] {min, Math.max(high * 1.15, min * 9)};
+      double half = Math.pow(2, 50 / 1200.0);
+      switch (range) {
+        case "lowest":
+          // As the app sets it for a harp whose lowest note is the lowest of the piece: from 50
+          // cents below that note to 50 cents above the note three octaves higher.
+          return new double[] {low / half, Math.max(high, low * 8) * half};
+        case "highest":
+          // As the app sets it for a harp whose highest note is the highest of the piece.
+          return new double[] {Math.min(low, high / 8) / half, high * half};
+        default:
+          // Wider than any harp: three octaves and more, and room below the lowest note.
+          double min = low * 0.85;
+          return new double[] {min, Math.max(high * 1.15, min * 9)};
+      }
     }
   }
 
