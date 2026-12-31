@@ -280,7 +280,9 @@ pitchNode.port.onmessage = (event) => {
   }
 };
 
-// Ask for the microphone without the browser's help for speech, which harms music
+// Ask for the microphone without the browser's help for speech, which harms music.
+// Not in Safari: there, use { audio: true }. Without its echo cancellation Safari can hand
+// over the sound played too fast, and every note is heard too high.
 const stream = await navigator.mediaDevices.getUserMedia({
   audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 });

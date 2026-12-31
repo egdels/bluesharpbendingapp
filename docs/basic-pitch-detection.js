@@ -34,7 +34,11 @@ async function startMicrophoneAnalysis() {
     // Request microphone access
     const stream = await navigator.mediaDevices.getUserMedia({
       // The browser's help for speech harms music: it takes a held note for noise.
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      // Safari is asked plainly: without its echo cancellation it can hand over the sound
+      // played too fast, and every note is heard too high.
+      audio: (navigator.vendor || '').includes('Apple')
+        ? true
+        : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
 
     // Create audio context
