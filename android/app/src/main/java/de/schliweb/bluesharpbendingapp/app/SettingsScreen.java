@@ -35,6 +35,7 @@ import de.schliweb.bluesharpbendingapp.controller.HarpSettingsViewHandler;
 import de.schliweb.bluesharpbendingapp.controller.MicrophoneSettingsViewHandler;
 import de.schliweb.bluesharpbendingapp.controller.NoteSettingsViewHandler;
 import de.schliweb.bluesharpbendingapp.model.MainModel;
+import de.schliweb.bluesharpbendingapp.utils.HarpNames;
 import de.schliweb.bluesharpbendingapp.view.AndroidSettingsView;
 import de.schliweb.bluesharpbendingapp.view.HarpSettingsView;
 import de.schliweb.bluesharpbendingapp.view.MicrophoneSettingsView;
@@ -217,7 +218,7 @@ final class SettingsScreen
 
   @Override
   public void setKeys(String[] keys) {
-    Ui.onMain(() -> this.keys.offer(keys));
+    Ui.onMain(() -> this.keys.offer(HarpNames.keys(keys)));
   }
 
   @Override
@@ -227,7 +228,7 @@ final class SettingsScreen
 
   @Override
   public void setTunes(String[] tunes) {
-    Ui.onMain(() -> this.tunes.offer(tunes));
+    Ui.onMain(() -> this.tunes.offer(HarpNames.tunings(tunes)));
   }
 
   @Override

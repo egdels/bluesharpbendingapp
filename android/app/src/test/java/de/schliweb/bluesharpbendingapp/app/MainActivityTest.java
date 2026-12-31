@@ -98,7 +98,7 @@ public class MainActivityTest {
     assertEquals("C4", harp.note(1, 0).name());
     assertEquals("D4", harp.note(1, 1).name());
     assertEquals(View.INVISIBLE, harp.note(1, 4).getVisibility());
-    assertTrue(harp.infoLine().toString().contains("RICHTER"));
+    assertTrue(harp.infoLine().toString().contains("Richter"));
   }
 
   @Test
@@ -248,7 +248,7 @@ public class MainActivityTest {
     save(activity, null).dismiss();
 
     List<String> after = titles(activity.menu(activity.menuButton()));
-    assertTrue(after.toString(), after.contains("\u2605 RICHTER • C"));
+    assertTrue(after.toString(), after.contains("\u2605 Richter • C"));
   }
 
   @Test

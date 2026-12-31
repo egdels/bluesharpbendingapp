@@ -33,6 +33,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.controller.NoteContainer;
+import de.schliweb.bluesharpbendingapp.utils.HarpNames;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.PlayingTechniqueClassifier;
 import de.schliweb.bluesharpbendingapp.view.HarpView;
 import de.schliweb.bluesharpbendingapp.view.HarpViewNoteElement;
@@ -203,7 +204,11 @@ final class HarpScreen implements HarpView {
   public void updateTuningKeyInfo(String keyName, String tuningName) {
     Ui.onMain(
         () -> {
-          keyInfo = activity.getString(R.string.tuning_key_info_format, keyName, tuningName);
+          keyInfo =
+              activity.getString(
+                  R.string.tuning_key_info_format,
+                  HarpNames.key(keyName),
+                  HarpNames.tuning(tuningName));
           showInfo();
         });
   }

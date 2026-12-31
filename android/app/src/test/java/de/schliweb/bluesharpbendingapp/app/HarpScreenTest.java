@@ -132,7 +132,7 @@ public class HarpScreenTest {
     idle();
 
     String line = harp.infoLine().toString();
-    assertTrue(line, line.contains("RICHTER"));
+    assertTrue(line, line.contains("Richter"));
     assertTrue(line, line.contains(activity.getString(R.string.harp_technique_octave) + " 1B 4B"));
     assertTrue(line, line.contains(activity.getString(R.string.harp_technique_tongueblock)));
   }

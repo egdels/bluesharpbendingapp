@@ -41,6 +41,7 @@ import android.widget.Toast;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.favorites.Favorite;
 import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica;
+import de.schliweb.bluesharpbendingapp.utils.HarpNames;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.util.List;
 
@@ -111,7 +112,7 @@ final class Favorites {
   }
 
   private static String name(String tuning, String key) {
-    return (tuning != null ? tuning : "") + " • " + (key != null ? key : "");
+    return HarpNames.tuning(tuning) + " • " + HarpNames.key(key);
   }
 
   /** The name of a favourite: the one it was given, else its tuning and key. */
