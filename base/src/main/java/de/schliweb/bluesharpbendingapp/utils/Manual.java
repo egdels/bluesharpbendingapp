@@ -26,16 +26,19 @@ package de.schliweb.bluesharpbendingapp.utils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
- * The help of the app. It is written once, in the folder {@code help} of the repository: {@code
- * HELP.md} in English and {@code HELP.<language>.md} for other languages. The builds put these
+ * A text the app shows to its users: the help or the privacy policy. Each is written once, in the
+ * folder {@code help} of the repository: {@code HELP.md} and {@code PRIVACY.md} in English, {@code
+ * HELP.<language>.md} and {@code PRIVACY.<language>.md} for other languages. The builds put these
  * files into the desktop app, the Android app and the website, and each shows them with its own
- * parts; nothing of the help is written anywhere else.
+ * parts; nothing of these texts is written anywhere else.
  *
  * <p>The files use a small part of Markdown, and this class reads just that: a title after "# ",
  * headings after "## ", paragraphs, list items after "- " (whose further lines are indented), and
- * {@code **strong**} words. There are no links, pictures or tables.
+ * {@code **strong**} words. There are no pictures or tables; an address is written out, and the
+ * website makes a link of it.
  */
 public record Manual(String title, List<Block> blocks) {
 
@@ -59,23 +62,32 @@ public record Manual(String title, List<Block> blocks) {
     }
   }
 
+  /** An address in a text: up to the next space, bracket or quote, without a closing mark. */
+  private static final Pattern ADDRESS =
+      Pattern.compile("https://[A-Za-z0-9._~:/?#@!$%&*+,;=-]*[A-Za-z0-9/#=-]");
+
   /** Words that are all strong or all plain. */
   public record Words(String text, boolean strong) {}
 
-  /** The name of the English file. */
-  public static final String FILE = "HELP.md";
+  /** The name of the help. */
+  public static final String HELP = "HELP";
+
+  /** The name of the privacy policy of the apps. */
+  public static final String PRIVACY = "PRIVACY";
 
   /**
    * The names of the files to look for, in this order, for a language: the one of the language,
    * then the English one.
    *
+   * @param name {@link #HELP} or {@link #PRIVACY}
    * @param language a language as {@link Locale#getLanguage()} gives it, such as "de"
    */
-  public static List<String> files(String language) {
+  public static List<String> files(String name, String language) {
+    String english = name + ".md";
     if (language == null || language.isEmpty() || "en".equals(language)) {
-      return List.of(FILE);
+      return List.of(english);
     }
-    return List.of("HELP." + language.toLowerCase(Locale.ROOT) + ".md", FILE);
+    return List.of(name + "." + language.toLowerCase(Locale.ROOT) + ".md", english);
   }
 
   /**
@@ -151,8 +163,9 @@ public record Manual(String title, List<Block> blocks) {
   }
 
   /**
-   * The help as a piece of HTML, for the website: {@code h2}, {@code p}, {@code ul} with {@code
-   * li}, and {@code strong}. Everything written in the file is escaped.
+   * The text as a piece of HTML, for the website: {@code h2}, {@code p}, {@code ul} with {@code
+   * li}, and {@code strong}. Everything written in the file is escaped; an address starting with
+   * https:// becomes a link.
    */
   public String html() {
     StringBuilder out = new StringBuilder();
@@ -171,6 +184,7 @@ public record Manual(String title, List<Block> blocks) {
       for (Words part : block.words()) {
         String escaped =
             part.text().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        escaped = ADDRESS.matcher(escaped).replaceAll("<a href=\"$0\">$0</a>");
         out.append(part.strong() ? "<strong>" + escaped + "</strong>" : escaped);
       }
       out.append("</").append(tag).append(">\n");

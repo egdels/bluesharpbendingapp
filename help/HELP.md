@@ -99,7 +99,7 @@ The training asks for the notes of a scale one after the other.
 
 The About screen shows the version, opens this help and the licences of
 the software the app is built with, and leads to the project's website.
-The desktop app can also look for a newer version there.
+The desktop app can also look for a newer version.
 
 ## Your data
 

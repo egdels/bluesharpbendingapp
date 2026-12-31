@@ -110,8 +110,8 @@ Das Training fragt die Töne einer Tonleiter nacheinander ab.
 
 Der Bildschirm „Über“ zeigt die Version, öffnet diese Hilfe und die
 Lizenzen der Software, aus der die App gebaut ist, und führt zur
-Website des Projekts. Die Desktop-App kann dort auch nach einer
-neueren Version suchen.
+Website des Projekts. Die Desktop-App kann auch nach einer neueren
+Version suchen.
 
 ## Deine Daten
 

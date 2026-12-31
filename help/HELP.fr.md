@@ -110,7 +110,7 @@ L'entraînement demande les notes d'une gamme, l'une après l'autre.
 
 L'écran À propos montre la version, ouvre cette aide et les licences
 des logiciels dont l'app est faite, et mène au site du projet. L'app
-pour ordinateur peut aussi y chercher une version plus récente.
+pour ordinateur peut aussi chercher une version plus récente.
 
 ## Tes données
 

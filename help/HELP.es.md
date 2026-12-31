@@ -110,8 +110,8 @@ El entrenamiento pide las notas de una escala, una tras otra.
 
 La pantalla Acerca de muestra la versión, abre esta ayuda y las
 licencias del software con el que está hecha la app, y lleva al sitio
-web del proyecto. La app de escritorio también puede buscar allí una
-versión más nueva.
+web del proyecto. La app de escritorio también puede buscar una versión
+más nueva.
 
 ## Tus datos
 

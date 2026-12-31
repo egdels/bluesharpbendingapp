@@ -32,9 +32,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ManualTest {
 
@@ -74,9 +79,10 @@ class ManualTest {
 
   @Test
   void theFileOfALanguageComesBeforeTheEnglishOne() {
-    assertEquals(List.of("HELP.de.md", "HELP.md"), Manual.files("de"));
-    assertEquals(List.of("HELP.md"), Manual.files("en"));
-    assertEquals(List.of("HELP.md"), Manual.files(""));
+    assertEquals(List.of("HELP.de.md", "HELP.md"), Manual.files(Manual.HELP, "de"));
+    assertEquals(List.of("HELP.md"), Manual.files(Manual.HELP, "en"));
+    assertEquals(List.of("HELP.md"), Manual.files(Manual.HELP, ""));
+    assertEquals(List.of("PRIVACY.ja.md", "PRIVACY.md"), Manual.files(Manual.PRIVACY, "ja"));
   }
 
   @Test
@@ -89,24 +95,63 @@ class ManualTest {
         html);
   }
 
-  /** The help files themselves: every language has the sections of the English one. */
   @Test
-  void everyHelpFileHasTheSectionsOfTheEnglishOne() throws IOException {
+  void anAddressBecomesALinkWithoutTheMarkThatEndsTheSentence() {
+    String html =
+        Manual.read("See https://example.org/a.html#b. Or (https://example.org).", "t").html();
+
+    assertEquals(
+        "<p>See <a href=\"https://example.org/a.html#b\">https://example.org/a.html#b</a>. Or"
+            + " (<a href=\"https://example.org\">https://example.org</a>).</p>\n",
+        html);
+  }
+
+  /** The files themselves: every language has the sections of the English one. */
+  @ParameterizedTest
+  @ValueSource(strings = {Manual.HELP, Manual.PRIVACY})
+  void everyFileHasTheSectionsOfTheEnglishOne(String name) throws IOException {
     Path folder = Path.of("..", "help");
     assertTrue(Files.isDirectory(folder), "The folder help is missing");
-    Manual english = read(folder.resolve(Manual.FILE));
+    Manual english = read(folder.resolve(name + ".md"));
     assertFalse(english.blocks().isEmpty());
+    List<Path> ofThisName;
     try (Stream<Path> files = Files.list(folder)) {
-      for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".md")).toList()) {
-        Manual manual = read(file);
-        assertEquals(
-            kinds(english), kinds(manual), file.getFileName() + " is built unlike " + Manual.FILE);
-        for (Manual.Block block : manual.blocks()) {
-          assertFalse(block.text().contains("**"), "A lone ** in " + file + ": " + block.text());
-          assertFalse(block.text().contains("]("), "A link in " + file + ": " + block.text());
-        }
+      ofThisName =
+          files
+              .filter(f -> f.getFileName().toString().matches(name + "(\\.[a-z]{2})?\\.md"))
+              .toList();
+    }
+    // English and the five other languages of the app.
+    assertEquals(6, ofThisName.size(), ofThisName.toString());
+    for (Path file : ofThisName) {
+      Manual manual = read(file);
+      assertEquals(
+          kinds(english), kinds(manual), file.getFileName() + " is built unlike " + name + ".md");
+      assertEquals(addresses(english), addresses(manual), "Other addresses in " + file);
+      for (Manual.Block block : manual.blocks()) {
+        assertFalse(block.text().contains("**"), "A lone ** in " + file + ": " + block.text());
+        assertFalse(block.text().contains("]("), "A link in " + file + ": " + block.text());
       }
     }
+  }
+
+  @Test
+  void nothingElseIsInTheFolder() throws IOException {
+    try (Stream<Path> files = Files.list(Path.of("..", "help"))) {
+      for (Path file : files.toList()) {
+        String name = file.getFileName().toString();
+        assertTrue(name.matches("(HELP|PRIVACY)(\\.[a-z]{2})?\\.md"), name);
+      }
+    }
+  }
+
+  private static List<String> addresses(Manual manual) {
+    List<String> found = new ArrayList<>();
+    Matcher matcher = Pattern.compile("href=\"([^\"]*)\"").matcher(manual.html());
+    while (matcher.find()) {
+      found.add(matcher.group(1));
+    }
+    return found;
   }
 
   private static Manual read(Path file) throws IOException {
