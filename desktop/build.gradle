@@ -39,8 +39,21 @@ dependencies {
 // The app is made of the JDK, JavaFX and the shared code. Fails if anything else would get in.
 def onlyJavaFx = tasks.register('onlyJavaFx') {
     description = 'Fails if anything but JavaFX and the shared code would get into the app.'
-    def names = configurations.runtimeClasspath.incoming.artifacts.resolvedArtifacts.map {
-        it.collect { artifact -> artifact.id.componentIdentifier.displayName }
+    // Asked of the resolved graph, not of the files: those need the shared code to be built first.
+    def names = configurations.runtimeClasspath.incoming.resolutionResult.rootComponent.map { root ->
+        def seen = [] as Set
+        def open = [root]
+        while (open) {
+            def component = open.pop()
+            if (seen.add(component)) {
+                component.dependencies.each {
+                    if (it instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult) {
+                        open << it.selected
+                    }
+                }
+            }
+        }
+        seen.findAll { it != root }.collect { it.id.displayName }
     }
     doLast {
         def others = names.get().findAll { !it.startsWith('org.openjfx:javafx-') && it != 'project :base' }
