@@ -25,7 +25,13 @@ package de.schliweb.bluesharpbendingapp.webapp;
 
 import de.schliweb.bluesharpbendingapp.model.harmonica.AbstractHarmonica;
 import de.schliweb.bluesharpbendingapp.model.harmonica.NoteLookup;
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
@@ -68,28 +74,46 @@ public class WebappController {
    * @return a ModelAndView object with the view name set to "doc"
    */
   @GetMapping("/doc.html")
-  public ModelAndView doc() {
-
-    ModelAndView modelAndView = new ModelAndView();
-    modelAndView.setViewName("doc");
-
-    return modelAndView;
+  public ModelAndView doc(Locale locale) {
+    return help(locale);
   }
 
   /**
-   * Handles requests for the user guide page via the legacy "/user-guide" endpoint. This method
-   * provides backward compatibility for links to the old URL pattern by redirecting to the
-   * documentation page.
+   * Handles requests for the user guide page via the legacy "/user-guide" endpoint, which older
+   * versions of the apps link to.
    *
-   * @return a ModelAndView object configured to render the documentation page
+   * @param locale the language of the request
+   * @return a ModelAndView object with the view name set to "doc"
    */
   @GetMapping("/user-guide")
-  public ModelAndView docOld() {
+  public ModelAndView docOld(Locale locale) {
+    return help(locale);
+  }
 
+  /**
+   * The help, which is written once in the folder help of the repository and shown by the apps as
+   * well: in the language of the request if it is written in it, in English otherwise.
+   */
+  private ModelAndView help(Locale locale) {
     ModelAndView modelAndView = new ModelAndView();
     modelAndView.setViewName("doc");
-
+    Manual manual = manual(locale == null ? "" : locale.getLanguage());
+    modelAndView.addObject("helpTitle", manual.title());
+    modelAndView.addObject("helpContent", manual.html());
     return modelAndView;
+  }
+
+  static Manual manual(String language) {
+    for (String file : Manual.files(language)) {
+      try (InputStream in = WebappController.class.getResourceAsStream("/help/" + file)) {
+        if (in != null) {
+          return Manual.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), "Help");
+        }
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+    throw new IllegalStateException("The help is missing");
   }
 
   /**

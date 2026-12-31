@@ -33,7 +33,10 @@
 
 <main>
     <div class="container">
-        <div class="doc" data-th-utext="#{doc.content}"></div>
+        <div class="doc">
+            <h2 th:text="${helpTitle}"></h2>
+            <div th:utext="${helpContent}"></div>
+        </div>
     </div>
 </main>
 

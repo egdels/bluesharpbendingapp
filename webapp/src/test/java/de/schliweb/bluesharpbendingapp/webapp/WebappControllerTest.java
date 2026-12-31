@@ -23,12 +23,17 @@
  */
 package de.schliweb.bluesharpbendingapp.webapp;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.Environment;
@@ -72,5 +77,28 @@ public class WebappControllerTest {
         .perform(get("/download/version.txt"))
         .andExpect(status().isOk())
         .andExpect(content().string(expectedVersion));
+  }
+
+  @Test
+  public void theGuideIsTheHelpOfTheAppsInTheLanguageOfTheRequest() throws Exception {
+    mockMvc
+        .perform(get("/doc.html").locale(Locale.GERMAN))
+        .andExpect(status().isOk())
+        .andExpect(view().name("doc"))
+        .andExpect(model().attribute("helpTitle", "Let's Bend Hilfe"))
+        .andExpect(model().attribute("helpContent", containsString("<h2>Erste Schritte</h2>")));
+  }
+
+  @Test
+  public void theOldAddressOfTheGuideStillLeadsToIt() throws Exception {
+    mockMvc
+        .perform(get("/user-guide").locale(Locale.ENGLISH))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("helpTitle", "Let's Bend Help"));
+  }
+
+  @Test
+  public void aLanguageWithoutHelpGetsTheEnglishOne() {
+    assertEquals("Let's Bend Help", WebappController.manual("xx").title());
   }
 }

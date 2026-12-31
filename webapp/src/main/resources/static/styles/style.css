@@ -547,11 +547,6 @@ footer {
     visibility: hidden;
 }
 
-.screenshot {
-    width: 100%;
-    height: auto;
-}
-
 /* Classes for JavaScript-based responsive adjustments */
 .grid-container.landscape {
     /* Landscape-specific adjustments */
