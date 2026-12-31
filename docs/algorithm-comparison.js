@@ -12,7 +12,7 @@ import {
   HybridPitchDetector,
   NoteUtils,
   NoteLookup
-} from 'https://esm.sh/bluesharp-pitch-detection@latest';
+} from 'https://esm.sh/bluesharp-pitch-detection@4';
 
 /**
  * Compares the results of different pitch detection algorithms

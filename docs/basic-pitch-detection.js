@@ -6,7 +6,7 @@
  */
 
 // Import the YINPitchDetector from the package
-import { YINPitchDetector } from 'https://esm.sh/bluesharp-pitch-detection@latest';
+import { YINPitchDetector } from 'https://esm.sh/bluesharp-pitch-detection@4';
 
 // Sample audio processing function
 function processMicrophoneData(audioData, sampleRate) {

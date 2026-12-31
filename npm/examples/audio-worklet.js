@@ -8,7 +8,7 @@
  * the AudioWorklet API (Chrome 66+, Firefox 76+, Safari 14.1+).
  */
 
-import {NoteUtils, NoteLookup} from 'https://esm.sh/bluesharp-pitch-detection@latest';
+import {NoteUtils, NoteLookup} from 'https://esm.sh/bluesharp-pitch-detection@4';
 
 /**
  * Initialize the audio worklet for pitch detection
@@ -32,7 +32,7 @@ async function initAudioWorklet() {
 
     // Register the processor module
     // Note: In a real application, you would use the path to the module in your node_modules
-    await audioContext.audioWorklet.addModule('https://esm.sh/bluesharp-pitch-detection@latest/audio-worklet?module');
+    await audioContext.audioWorklet.addModule('https://esm.sh/bluesharp-pitch-detection@4/audio-worklet?module');
 
     // Update status
     statusDisplay.textContent = 'Audio worklet loaded. Waiting for microphone access...';

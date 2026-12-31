@@ -6,7 +6,7 @@
  */
 
 // Import chord detection classes
-import { ChordDetector, ChordDetectionResult, NoteLookup} from 'https://esm.sh/bluesharp-pitch-detection@latest';
+import { ChordDetector, ChordDetectionResult, NoteLookup} from 'https://esm.sh/bluesharp-pitch-detection@4';
 
 /**
  * Display chord detection result
