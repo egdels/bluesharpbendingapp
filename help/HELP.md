@@ -59,9 +59,10 @@ The training asks for the notes of a scale one after the other.
   are Country, Paddy Richter, Melody Maker, Natural Minor, Harmonic
   Minor, Diminished, Augmented and Circular. Low harps are listed as
   "Low" and "Double Low" keys.
-- **Concert Pitch** is the frequency of the note A, 440 Hz by default.
-  Many harmonicas are tuned a little higher, to 442 or 443 Hz. Set the
-  value of your harp, or the notes will look slightly sharp.
+- **Concert Pitch** is the frequency of the note A. The default is
+  442 Hz, because many harmonicas are tuned a little above the usual
+  440 Hz. Set the value of your harp, or all notes will look slightly
+  sharp or flat.
 - **Accidentals** chooses whether notes are written with sharps or
   flats.
 - **Algorithm** is the method that finds the pitch. **MPM** is the

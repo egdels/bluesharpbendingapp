@@ -68,10 +68,10 @@ Das Training fragt die Töne einer Tonleiter nacheinander ab.
   (natürlich Moll), Harmonic Minor (harmonisch Moll), Diminished
   (vermindert), Augmented (übermäßig) und Circular. Tiefe Harps stehen
   als „Low“- und „Double Low“-Tonarten in der Liste.
-- Die **Konzerttonhöhe** ist die Frequenz des Tons A, voreingestellt
-  440 Hz. Viele Mundharmonikas sind etwas höher gestimmt, auf 442 oder
-  443 Hz. Stelle den Wert deiner Harp ein, sonst wirken alle Töne
-  leicht zu hoch.
+- Die **Konzerttonhöhe** ist die Frequenz des Tons A. Voreingestellt
+  sind 442 Hz, weil viele Mundharmonikas etwas über den üblichen
+  440 Hz gestimmt sind. Stelle den Wert deiner Harp ein, sonst wirken
+  alle Töne leicht zu hoch oder zu tief.
 - **Vorzeichen** wählt, ob Töne mit Kreuz oder mit B geschrieben
   werden.
 - Der **Algorithmus** ist das Verfahren, das die Tonhöhe findet.

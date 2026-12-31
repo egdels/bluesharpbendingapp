@@ -67,10 +67,10 @@ El entrenamiento pide las notas de una escala, una tras otra.
   (menor natural), Harmonic Minor (menor armónica), Diminished
   (disminuida), Augmented (aumentada) y Circular. Las armónicas graves
   aparecen como tonalidades "Low" y "Double Low".
-- El **Tono de concierto** es la frecuencia de la nota la, 440 Hz de
-  forma predeterminada. Muchas armónicas están afinadas algo más alto,
-  a 442 o 443 Hz. Pon el valor de tu armónica; si no, todas las notas
-  parecerán un poco altas.
+- El **Tono de concierto** es la frecuencia de la nota la. El valor
+  predeterminado es 442 Hz, porque muchas armónicas están afinadas algo
+  por encima de los 440 Hz habituales. Pon el valor de tu armónica; si
+  no, todas las notas parecerán un poco altas o bajas.
 - **Alteraciones** elige si las notas se escriben con sostenidos o con
   bemoles.
 - El **Algoritmo** es el método que encuentra la altura. **MPM** es el

@@ -66,10 +66,10 @@ L'entraînement demande les notes d'une gamme, l'une après l'autre.
   (mineur naturel), Harmonic Minor (mineur harmonique), Diminished
   (diminué), Augmented (augmenté) et Circular. Les harmonicas graves
   figurent comme tonalités « Low » et « Double Low ».
-- Le **Diapason** est la fréquence de la note la, 440 Hz par défaut.
-  Beaucoup d'harmonicas sont accordés un peu plus haut, à 442 ou
-  443 Hz. Règle la valeur de ton harmonica, sinon toutes les notes
-  paraîtront un peu hautes.
+- Le **Diapason** est la fréquence de la note la. La valeur par défaut
+  est 442 Hz, car beaucoup d'harmonicas sont accordés un peu au-dessus
+  des 440 Hz habituels. Règle la valeur de ton harmonica, sinon toutes
+  les notes paraîtront un peu hautes ou basses.
 - **Altérations** choisit si les notes s'écrivent avec des dièses ou
   des bémols.
 - L'**Algorithme** est la méthode qui trouve la hauteur. **MPM** est la
