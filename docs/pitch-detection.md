@@ -175,6 +175,41 @@ The range of a harp instead of the wider one of the tables changes nothing (99.3
   it arrives at 0.02 to 0.3 and the noise of a room below 0.008, in which a tone around 2 kHz was
   found now and then. The gate was set between the two and is kept.
 
+## The web app
+
+The web app has the same three methods, written again in JavaScript after the Java classes
+(`webapp/src/main/resources/static/scripts`: `McLeodMethod.js`, `YinMethod.js`, `Fft.js`). It used
+to have older ones of its own. Measured with `webapp/src/test/javascript/recordings.mjs`, which
+counts as the benchmark above, on three keys of every piece at a confidence of 0.7:
+
+| Detectors | Frame | right | missed | wrong | false notes | per call |
+|---|---|---|---|---|---|---|
+| before: MPM | 8192 | 63.7 % | 21.6 % | 14.7 % | 6.2 % | 1.7 ms |
+| before: YIN | 8192 | 61.0 % | 27.1 % | 11.9 % | 0.0 % | 16.9 ms |
+| before: Hybrid | 8192 | 61.7 % | 21.0 % | 17.3 % | 6.2 % | 2.7 ms |
+| now: MPM | 2048 | 99.49 % | 0.08 % | 0.43 % | 6.00 % | 0.11 ms |
+| now: YIN | 2048 | 99.37 % | 0.11 % | 0.52 % | 1.29 % | 0.17 ms |
+| now: Hybrid | 2048 | 99.37 % | 0.25 % | 0.39 % | 1.75 % | 0.27 ms |
+| now: MPM | 4096 | 99.68 % | 0.02 % | 0.30 % | 3.70 % | 0.25 ms |
+| now: YIN | 4096 | 99.64 % | 0.05 % | 0.31 % | 0.44 % | 0.37 ms |
+| now: Hybrid | 4096 | 99.61 % | 0.14 % | 0.25 % | 0.89 % | 0.61 ms |
+
+At 2048 samples the numbers are those of the Java classes, as they should be. The web app looks
+at frames of 4096 samples (8192 above 48 kHz), which name fewer wrong and fewer false notes, and
+starts a new frame every quarter of that: about 45 times a second. It used to wait for 8192
+samples before it looked at all, five times a second.
+
+What the page does around the detectors (`PitchListener.js`, `PitchProcessor.js`):
+
+- It asks the browser for the microphone without echo cancellation, noise suppression and
+  automatic gain. These are made for speech and take a held note for noise.
+- A frame quieter than an RMS of 0.001 holds no note, as in the desktop app.
+- The detectors run in the audio thread, which has its own copies of them: the page hands the
+  algorithm and the range of the harp over when it starts the thread. (The range used to be set
+  on the page's copies only and never reached the thread.)
+- Not measured: a browser's own microphone path. The recordings are files; what a browser does to
+  the signal before the page gets it differs between browsers and devices.
+
 ## Basic Pitch as a guide
 
 The idea: the Basic Pitch model hears the last second and says which notes sound; the detector
