@@ -108,6 +108,8 @@ button:hover, .button:hover { background: var(--press); text-decoration: none; }
 button.filled, .button.filled { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 button.filled:hover, .button.filled:hover { background: var(--brand); opacity: 0.9; }
 button:disabled { opacity: 0.45; cursor: default; background: transparent; }
+/* A filled button keeps its colour when it is off: its words are written for that colour. */
+button.filled:disabled, button.filled:disabled:hover { background: var(--brand); opacity: 0.45; }
 
 /* ---- The home page ---- */
 
