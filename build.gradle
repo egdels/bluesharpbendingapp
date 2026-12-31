@@ -38,7 +38,7 @@ plugins {
     id 'java'
     // Android
     id 'com.android.application' version '8.12.0' apply false
-    id 'com.android.library' version '8.12.0' apply false
+    id 'com.android.library' version '9.5.3' apply false
     // Code quality plugins
     id 'com.diffplug.spotless' version '8.3.0' apply false
     id 'net.ltgt.errorprone' version '5.2.0' apply false
