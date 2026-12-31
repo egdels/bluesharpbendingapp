@@ -25,6 +25,7 @@ package de.schliweb.bluesharpbendingapp.model.microphone.desktop;
 
 import de.schliweb.bluesharpbendingapp.model.harmonica.Harmonica;
 import de.schliweb.bluesharpbendingapp.model.microphone.AbstractMicrophone;
+import de.schliweb.bluesharpbendingapp.model.microphone.AudioSignalFilter;
 import de.schliweb.bluesharpbendingapp.model.microphone.MicrophoneHandler;
 import de.schliweb.bluesharpbendingapp.utils.*;
 import de.schliweb.bluesharpbendingapp.utils.basicpitch.MultiPitchChordTracker;
@@ -501,13 +502,12 @@ public class MicrophoneDesktop extends AbstractMicrophone {
               while (!Thread.currentThread().isInterrupted() && line.isOpen()) {
                 int bytesRead = line.read(buffer, 0, BUFFER_SIZE);
                 if (bytesRead > 0) {
-                  // Submit the full frame
                   byte[] dataCopy = new byte[bytesRead];
                   System.arraycopy(buffer, 0, dataCopy, 0, bytesRead);
-                  audioDataQueue.offer(dataCopy);
-                  feedChordTracker(dataCopy, bytesRead);
 
-                  // Create 50% overlap frame for improved temporal resolution
+                  // A frame that overlaps the last one and this one by half, for a result every
+                  // twentieth of a second. It ends before this frame ends, so it goes first: the
+                  // results have to come in the order of the sound.
                   if (hasOverlap && bytesRead >= overlapSize) {
                     byte[] overlapFrame = new byte[BUFFER_SIZE];
                     System.arraycopy(overlapBuffer, overlapSize, overlapFrame, 0, overlapSize);
@@ -515,6 +515,8 @@ public class MicrophoneDesktop extends AbstractMicrophone {
                         buffer, 0, overlapFrame, overlapSize, Math.min(overlapSize, bytesRead));
                     audioDataQueue.offer(overlapFrame);
                   }
+                  audioDataQueue.offer(dataCopy);
+                  feedChordTracker(dataCopy, bytesRead);
 
                   System.arraycopy(buffer, 0, overlapBuffer, 0, bytesRead);
                   hasOverlap = true;
@@ -562,9 +564,6 @@ public class MicrophoneDesktop extends AbstractMicrophone {
 
     // Apply high-pass filter to remove low-frequency noise (mains hum, fan noise)
     audioSignalFilter.applyHighPassFilter(audioData);
-
-    // Apply noise reduction (spectral subtraction)
-    audioSignalFilter.applyNoiseReduction(audioData);
 
     // The optional Basic Pitch tracker is fed by the capture thread (see feedChordTracker); here
     // only its latest result is used.

@@ -21,7 +21,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  */
-package de.schliweb.bluesharpbendingapp.model.microphone.desktop;
+package de.schliweb.bluesharpbendingapp.model.microphone;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -83,81 +83,6 @@ class AudioSignalFilterTest {
     assertTrue(
         filteredRms > originalRms * 0.8,
         "440 Hz should pass through, ratio=" + filteredRms / originalRms);
-  }
-
-  @Test
-  void testNoiseProfileCalibration() {
-    assertFalse(filter.isNoiseProfileReady());
-
-    double[] frame = new double[100];
-    java.util.Arrays.fill(frame, 0.001);
-
-    // Feed 10 frames to calibrate
-    for (int i = 0; i < 10; i++) {
-      filter.applyNoiseReduction(frame);
-    }
-
-    assertTrue(filter.isNoiseProfileReady());
-  }
-
-  @Test
-  void testNoiseReductionReducesNoise() {
-    double[] noiseFrame = new double[100];
-    java.util.Arrays.fill(noiseFrame, 0.001);
-
-    // Calibrate with noise
-    for (int i = 0; i < 10; i++) {
-      filter.applyNoiseReduction(noiseFrame.clone());
-    }
-
-    // Now apply to a similar noise frame
-    double[] testFrame = new double[100];
-    java.util.Arrays.fill(testFrame, 0.001);
-    double beforeRms = calcRms(testFrame);
-
-    filter.applyNoiseReduction(testFrame);
-    double afterRms = calcRms(testFrame);
-
-    // Noise should be significantly reduced
-    assertTrue(
-        afterRms < beforeRms * 0.5, "Noise should be reduced, ratio=" + afterRms / beforeRms);
-  }
-
-  @Test
-  void testNoiseReductionPreservesSignal() {
-    double[] noiseFrame = new double[100];
-    java.util.Arrays.fill(noiseFrame, 0.001);
-
-    // Calibrate with quiet noise
-    for (int i = 0; i < 10; i++) {
-      filter.applyNoiseReduction(noiseFrame.clone());
-    }
-
-    // Apply to a loud signal
-    double[] signalFrame = new double[100];
-    java.util.Arrays.fill(signalFrame, 0.5);
-    double beforeRms = calcRms(signalFrame);
-
-    filter.applyNoiseReduction(signalFrame);
-    double afterRms = calcRms(signalFrame);
-
-    // Loud signal should be mostly preserved (>95%)
-    assertTrue(
-        afterRms > beforeRms * 0.95, "Signal should be preserved, ratio=" + afterRms / beforeRms);
-  }
-
-  @Test
-  void testReset() {
-    double[] frame = new double[100];
-    java.util.Arrays.fill(frame, 0.001);
-
-    for (int i = 0; i < 10; i++) {
-      filter.applyNoiseReduction(frame.clone());
-    }
-    assertTrue(filter.isNoiseProfileReady());
-
-    filter.reset();
-    assertFalse(filter.isNoiseProfileReady());
   }
 
   @Test
