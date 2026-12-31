@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,6 +100,21 @@ public class WebappControllerTest {
 
   @Test
   public void aLanguageWithoutHelpGetsTheEnglishOne() {
-    assertEquals("Let's Bend Help", WebappController.manual("xx").title());
+    assertEquals("Let's Bend Help", WebappController.manual(Manual.HELP, "xx").title());
+  }
+
+  @Test
+  public void thePrivacyPageShowsThePolicyOfTheAppsWithItsAddressesAsLinks() throws Exception {
+    mockMvc
+        .perform(get("/datenschutz.html").locale(Locale.GERMAN))
+        .andExpect(status().isOk())
+        .andExpect(view().name("datenschutz"))
+        .andExpect(
+            model().attribute("appsPrivacyTitle", "Datenschutzerklärung der Let's-Bend-Apps"))
+        .andExpect(
+            model()
+                .attribute(
+                    "appsPrivacyContent",
+                    containsString("<a href=\"https://policies.google.com/privacy\">")));
   }
 }

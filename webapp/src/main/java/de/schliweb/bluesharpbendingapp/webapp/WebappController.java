@@ -97,23 +97,23 @@ public class WebappController {
   private ModelAndView help(Locale locale) {
     ModelAndView modelAndView = new ModelAndView();
     modelAndView.setViewName("doc");
-    Manual manual = manual(locale == null ? "" : locale.getLanguage());
+    Manual manual = manual(Manual.HELP, locale == null ? "" : locale.getLanguage());
     modelAndView.addObject("helpTitle", manual.title());
     modelAndView.addObject("helpContent", manual.html());
     return modelAndView;
   }
 
-  static Manual manual(String language) {
-    for (String file : Manual.files(language)) {
+  static Manual manual(String name, String language) {
+    for (String file : Manual.files(name, language)) {
       try (InputStream in = WebappController.class.getResourceAsStream("/help/" + file)) {
         if (in != null) {
-          return Manual.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), "Help");
+          return Manual.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), name);
         }
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
     }
-    throw new IllegalStateException("The help is missing");
+    throw new IllegalStateException("A text of the folder help is missing: " + name);
   }
 
   /**
@@ -154,11 +154,14 @@ public class WebappController {
    * @return a ModelAndView object configured to render the privacy policy page
    */
   @GetMapping("/datenschutz.html")
-  public ModelAndView datenschutz() {
-
+  public ModelAndView datenschutz(Locale locale) {
     ModelAndView modelAndView = new ModelAndView();
     modelAndView.setViewName("datenschutz");
-
+    // The privacy policy of the apps is written once in the folder help of the repository and
+    // shown by the apps as well; the one of the website is among the texts of the website.
+    Manual apps = manual(Manual.PRIVACY, locale == null ? "" : locale.getLanguage());
+    modelAndView.addObject("appsPrivacyTitle", apps.title());
+    modelAndView.addObject("appsPrivacyContent", apps.html());
     return modelAndView;
   }
 
