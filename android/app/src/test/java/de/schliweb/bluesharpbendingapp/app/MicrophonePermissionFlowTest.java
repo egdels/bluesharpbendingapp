@@ -112,10 +112,12 @@ public class MicrophonePermissionFlowTest {
     dialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
     idle();
 
-    Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
-    assertNotNull("the privacy policy is opened", started);
-    assertEquals(Intent.ACTION_VIEW, started.getAction());
-    assertEquals(AboutScreen.PRIVACY_POLICY, started.getDataString());
+    AlertDialog policy = latestDialog();
+    assertNotSame("the privacy policy is shown, inside the app", dialog, policy);
+    assertTrue(policy.isShowing());
+    assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    policy.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
     assertTrue("the question is still to be answered", dialog.isShowing());
     assertNull(Shadows.shadowOf(activity).getLastRequestedPermission());
   }

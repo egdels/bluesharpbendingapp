@@ -7,6 +7,7 @@ package de.schliweb.bluesharpbendingapp.app;
  */
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -33,18 +34,30 @@ public class HelpAssetsTest {
 
   @Test
   public void theHelpIsPackagedInEnglishAndGerman() {
-    assertEquals("Let's Bend Help", AboutScreen.manual(context, "en").title());
-    assertEquals("Let's Bend Hilfe", AboutScreen.manual(context, "de").title());
+    assertEquals("Let's Bend Help", AboutScreen.manual(context, Manual.HELP, "en").title());
+    assertEquals("Let's Bend Hilfe", AboutScreen.manual(context, Manual.HELP, "de").title());
   }
 
   @Test
   public void aLanguageWithoutHelpGetsTheEnglishOne() {
-    assertEquals("Let's Bend Help", AboutScreen.manual(context, "xx").title());
+    assertEquals("Let's Bend Help", AboutScreen.manual(context, Manual.HELP, "xx").title());
+  }
+
+  @Test
+  public void thePrivacyPolicyIsPackagedInEveryLanguageOfTheApp() {
+    String english = "Privacy Policy of the Let's Bend Apps";
+    assertEquals(english, AboutScreen.manual(context, Manual.PRIVACY, "en").title());
+    for (String language : new String[] {"de", "es", "fr", "ja", "zh"}) {
+      Manual manual = AboutScreen.manual(context, Manual.PRIVACY, language);
+      assertNotEquals(language, english, manual.title());
+      assertTrue(
+          language, AboutScreen.words(context, manual).toString().contains("api.github.com"));
+    }
   }
 
   @Test
   public void theTextHoldsEveryBlockAndSetsStrongWordsBold() {
-    Manual manual = AboutScreen.manual(context, "en");
+    Manual manual = AboutScreen.manual(context, Manual.HELP, "en");
     assertNotNull(manual);
 
     CharSequence words = AboutScreen.words(context, manual);

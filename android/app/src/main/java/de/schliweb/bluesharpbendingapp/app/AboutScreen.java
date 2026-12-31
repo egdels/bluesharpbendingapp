@@ -52,15 +52,16 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/** About the app: its name and version, the user guide and the licences it has to show. */
+/**
+ * About the app: its name and version, the help, the privacy policy and the licences it has to
+ * show.
+ */
 final class AboutScreen {
 
   /** Where the help files are among the assets. */
   static final String HELP = "help";
 
   /** What the app does with the microphone and with data: nothing leaves the device. */
-  static final String PRIVACY_POLICY =
-      "https://www.letsbend.de/datenschutz.html#privacy_policy_android";
 
   /** The folder of the assets with the licence texts. */
   static final String LICENSES = "licenses";
@@ -92,10 +93,10 @@ final class AboutScreen {
     card.addView(version, Ui.wide(activity, 4));
 
     Button guide = Ui.quiet(activity, activity.getString(R.string.about_user_guide));
-    guide.setOnClickListener(v -> showHelp());
+    guide.setOnClickListener(v -> show(activity, Manual.HELP));
     card.addView(guide, Ui.wide(activity, 16));
     privacy = Ui.quiet(activity, activity.getString(R.string.about_privacy_policy));
-    privacy.setOnClickListener(v -> open(activity, PRIVACY_POLICY));
+    privacy.setOnClickListener(v -> show(activity, Manual.PRIVACY));
     card.addView(privacy, Ui.wide());
     licenses = Ui.quiet(activity, activity.getString(R.string.about_licenses));
     licenses.setOnClickListener(v -> showLicenses());
@@ -155,14 +156,18 @@ final class AboutScreen {
   }
 
   /**
-   * Reads the help in a language, or in English if there is none in it; null if the app carries no
-   * help at all.
+   * Reads the help or the privacy policy in a language, or in English if there is none in it; null
+   * if the app does not carry it at all.
+   *
+   * @param name {@link Manual#HELP} or {@link Manual#PRIVACY}
    */
-  static Manual manual(Context context, String language) {
-    for (String file : Manual.files(language)) {
+  static Manual manual(Context context, String name, String language) {
+    for (String file : Manual.files(name, language)) {
       String text = asset(context, HELP + "/" + file);
       if (text != null) {
-        return Manual.read(text, context.getString(R.string.about_user_guide));
+        int title =
+            Manual.HELP.equals(name) ? R.string.about_user_guide : R.string.about_privacy_policy;
+        return Manual.read(text, context.getString(title));
       }
     }
     return null;
@@ -202,13 +207,18 @@ final class AboutScreen {
     return out;
   }
 
-  /** Shows the help, in the language of the device if it is written in it. */
-  void showHelp() {
+  /**
+   * Shows the help or the privacy policy, in the language of the device if it is written in it.
+   *
+   * @param name {@link Manual#HELP} or {@link Manual#PRIVACY}
+   * @return the dialog; null if the app does not carry the text
+   */
+  static AlertDialog show(Activity activity, String name) {
     String language = activity.getResources().getConfiguration().getLocales().get(0).getLanguage();
-    Manual manual = manual(activity, language);
+    Manual manual = manual(activity, name, language);
     if (manual == null) {
-      LoggingUtils.logError("The help is missing", language);
-      return;
+      LoggingUtils.logError("A text of the app is missing", name);
+      return null;
     }
     TextView words = Ui.text(activity, "", true);
     words.setText(words(activity, manual));
@@ -218,7 +228,7 @@ final class AboutScreen {
     words.setPadding(edge, Ui.dp(activity, 8), edge, 0);
     ScrollView scroll = new ScrollView(activity);
     scroll.addView(words);
-    Ui.show(
+    return Ui.show(
         activity,
         new AlertDialog.Builder(activity)
             .setTitle(manual.title())

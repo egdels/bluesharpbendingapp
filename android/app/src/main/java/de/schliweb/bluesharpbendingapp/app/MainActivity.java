@@ -52,6 +52,7 @@ import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.controller.AndroidSettingsHandler;
 import de.schliweb.bluesharpbendingapp.favorites.Favorite;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import de.schliweb.bluesharpbendingapp.view.AndroidSettingsView;
 import de.schliweb.bluesharpbendingapp.view.HarpSettingsView;
 import de.schliweb.bluesharpbendingapp.view.HarpView;
@@ -478,7 +479,7 @@ public final class MainActivity extends Activity implements MainWindow {
     // The text refers to the privacy policy: it is one touch away, and the question stays open.
     explanation
         .getButton(DialogInterface.BUTTON_NEUTRAL)
-        .setOnClickListener(v -> AboutScreen.open(this, AboutScreen.PRIVACY_POLICY));
+        .setOnClickListener(v -> AboutScreen.show(this, Manual.PRIVACY));
   }
 
   private void tellMicrophoneIsBlocked() {
