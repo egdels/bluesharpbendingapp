@@ -6,7 +6,7 @@ the Java classes of the shared code line by line; `MPMPitchDetector.js`, `YINPit
 `HybridPitchDetector.js` are what the pages call; `PitchListener.js` cuts the microphone's sound
 into frames. See [docs/pitch-detection.md](../../../../docs/pitch-detection.md).
 
-Both files here need Node and nothing else.
+The files here need Node and nothing else.
 
 ## `detectors.test.mjs`
 
@@ -19,6 +19,12 @@ node --test webapp/src/test/javascript/detectors.test.mjs
 ```
 
 The task is not part of `check`, so that the build does not need Node.
+
+## `package.test.mjs`
+
+Tests of the npm package (`package.json` and `npm/src` at the top of the repository), which hands
+out these scripts: that everything it names is there and a detector asked through it finds a
+note. It runs with the task above.
 
 ## `recordings.mjs`
 

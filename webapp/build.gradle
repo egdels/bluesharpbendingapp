@@ -81,6 +81,7 @@ tasks.named('test') {
 // are not part of check, so that the build does not need Node.
 tasks.register('jsTest', Exec) {
     group = 'verification'
-    description = "Runs the tests of the web app's JavaScript pitch detection with Node."
-    commandLine 'node', '--test', 'src/test/javascript/detectors.test.mjs'
+    description = "Runs the tests of the web app's JavaScript pitch detection and of the npm package with Node."
+    commandLine 'node', '--test', 'src/test/javascript/detectors.test.mjs',
+        'src/test/javascript/package.test.mjs'
 }

@@ -38,7 +38,10 @@ async function initAudioWorklet() {
     statusDisplay.textContent = 'Audio worklet loaded. Waiting for microphone access...';
 
     // Request microphone access
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      // The browser's help for speech harms music: it takes a held note for noise.
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
 
     // Create media stream source
     const microphoneSource = audioContext.createMediaStreamSource(stream);
