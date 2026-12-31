@@ -35,47 +35,45 @@
 
 <main>
     <div class="container">
-        <h2>Let's Bend</h2>
+        <h1 class="app-title">Let's Bend</h1>
+        <p class="muted" data-th-text="#{app.hint}"></p>
         <div class="select-container">
             <div class="select-group">
-                <label for="supportedKeys">Key:</label>
+                <label data-th-text="#{app.key}" for="supportedKeys"></label>
                 <select class="form-control" id="supportedKeys" onchange="handleSelectionChange()"
                         th:name="supportedKeys">
-                    <option disabled selected th:if="${harmonica == null}" value="">Bitte wählen...</option>
+                    <option disabled selected th:if="${harmonica == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="key : ${supportedKeys}"
                             th:selected="${key == harmonica.getSelectedKey()}"
-                            th:text="${key}"
+                            th:text="${T(de.schliweb.bluesharpbendingapp.utils.HarpNames).key(key)}"
                             th:value="${key}">
                     </option>
                 </select>
             </div>
             <div class="select-group">
-                <label for="supportedTunes">Tune:</label>
+                <label data-th-text="#{app.tuning}" for="supportedTunes"></label>
                 <select class="form-control" id="supportedTunes" onchange="handleSelectionChange()"
                         th:name="supportedTunes">
-                    <option disabled selected th:if="${harmonica == null}" value="">Bitte wählen...</option>
+                    <option disabled selected th:if="${harmonica == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="tune : ${supportedTunes}"
                             th:selected="${tune == harmonica.getSelectedTune()}"
-                            th:text="${tune}"
+                            th:text="${T(de.schliweb.bluesharpbendingapp.utils.HarpNames).tuning(tune)}"
                             th:value="${tune}">
                     </option>
                 </select>
             </div>
             <div class="select-group checkbox-group" th:classappend="${expertMode != null and expertMode} ? '' : 'single-select'">
-            <label class="invisible">Expert</label> <!-- unsichtbares Label für gleichmäßige Ausrichtung -->
                 <div class="form-check checkbox-container">
                     <input class="form-check-input" type="checkbox" id="expertMode" name="expertMode"
                            th:checked="${expertMode}" onchange="handleSelectionChange()">
-                    <label class="form-check-label" for="expertMode">
-                        Expert
-                    </label>
+                    <label class="form-check-label" data-th-text="#{app.expert}" for="expertMode"></label>
                 </div>
             </div>
             <div class="select-group" th:classappend="${expertMode} ? '' : 'expert-mode-hidden'">
-                <label for="supportedAlgorithms">Algorithm:</label>
+                <label data-th-text="#{app.algorithm}" for="supportedAlgorithms"></label>
                 <select class="form-control" id="supportedAlgorithms" onchange="handleSelectionChange()"
                         th:name="supportedAlgorithms">
-                    <option disabled selected th:if="${selectedAlgorithm == null}" value="">Bitte wählen...</option>
+                    <option disabled selected th:if="${selectedAlgorithm == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="algorithm : ${supportedAlgorithms}"
                             th:selected="${algorithm == selectedAlgorithm}"
                             th:text="${algorithm}"
@@ -84,10 +82,10 @@
                 </select>
             </div>
             <div class="select-group" th:classappend="${expertMode} ? '' : 'expert-mode-hidden'">
-                <label for="supportedConcertPitches">Concert Pitch:</label>
+                <label data-th-text="#{app.concertpitch}" for="supportedConcertPitches"></label>
                 <select class="form-control" id="supportedConcertPitches" onchange="handleSelectionChange()"
                         th:name="supportedConcertPitches">
-                    <option disabled selected th:if="${selectedConcertPitch == null}" value="">Bitte wählen...</option>
+                    <option disabled selected th:if="${selectedConcertPitch == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="concertPitch : ${supportedConcertPitches}"
                             th:selected="${concertPitch == selectedConcertPitch}"
                             th:text="${concertPitch}"
@@ -96,10 +94,10 @@
                 </select>
             </div>
             <div class="select-group" th:classappend="${expertMode} ? '' : 'expert-mode-hidden'">
-                <label for="supportedConfidences">Confidence:</label>
+                <label data-th-text="#{app.confidence}" for="supportedConfidences"></label>
                 <select class="form-control" id="supportedConfidences" onchange="handleSelectionChange()"
                         th:name="supportedConfidences">
-                    <option disabled selected th:if="${selectedConfidence == null}" value="">Bitte wählen...</option>
+                    <option disabled selected th:if="${selectedConfidence == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="confidence : ${supportedConfidences}"
                             th:selected="${confidence == selectedConfidence}"
                             th:text="${confidence}"
@@ -109,17 +107,15 @@
             </div>
             <div class="select-group button-group single-select">
                 <div class="form-check button-container">
-                    <button id="start">Start</button>
-                    <button disabled id="stop">Stop</button>
+                    <button class="filled" data-th-text="#{app.start}" id="start"></button>
+                    <button data-th-text="#{app.stop}" disabled id="stop"></button>
                 </div>
             </div>
             <!-- Hidden fields for harmonica frequency range -->
             <input type="hidden" id="harmonicaMinFrequency" th:value="${harmonica.getHarmonicaMinFrequency()}">
             <input type="hidden" id="harmonicaMaxFrequency" th:value="${harmonica.getHarmonicaMaxFrequency()}">
         </div>
-        <div id="result" style="margin-top: 20px; padding: 10px; border: 1px solid #ddd;">
-            Ergebnis wird hier angezeigt...
-        </div>
+        <div id="result"></div>
         <div th:replace="fragments/harmonica-grid :: harmonicaGrid"></div>
     </div>
 </main>
