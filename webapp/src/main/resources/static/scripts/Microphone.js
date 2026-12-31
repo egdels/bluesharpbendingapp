@@ -36,6 +36,8 @@ import PitchListener from './PitchListener.js';
  *   unsupported  the browser cannot listen at all
  *   denied       the microphone was not allowed
  *   none         there is no microphone
+ *   blocked      there is a microphone, but the browser does not get at it: the operating
+ *                system may not let this browser use it
  *   busy         the microphone could not be read, another program may hold it
  *   failed       anything else
  *   ended        (while listening) the microphone went away, it was unplugged for example
@@ -132,21 +134,17 @@ class Microphone {
         }
         let stream;
         try {
-            stream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    // The browser's help for speech harms music: it takes a held note for noise.
-                    echoCancellation: false,
-                    noiseSuppression: false,
-                    autoGainControl: false,
-                    channelCount: 1
-                }
-            });
+            stream = await Microphone.#ask();
         } catch (error) {
             if (run !== this.#run) {
                 return;
             }
             this.stop();
-            throw Microphone.#error(Microphone.reason(error), error);
+            let reason = Microphone.reason(error);
+            if (reason === 'none' && await Microphone.#hasMicrophone()) {
+                reason = 'blocked';
+            }
+            throw Microphone.#error(reason, error);
         }
         if (run !== this.#run) {
             stream.getTracks().forEach(track => track.stop());
@@ -215,6 +213,37 @@ class Microphone {
         if (this.#context) {
             this.#context.close().catch(() => {});
             this.#context = null;
+        }
+    }
+
+    /** Asks the browser for the microphone as music needs it, and plainly if it will not have that. */
+    static async #ask() {
+        try {
+            return await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    // The browser's help for speech harms music: it takes a held note for noise.
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                    channelCount: 1
+                }
+            });
+        } catch (error) {
+            if (Microphone.reason(error) !== 'none') {
+                throw error;
+            }
+            console.warn('No microphone for these wishes, asking without them:', error);
+            return await navigator.mediaDevices.getUserMedia({audio: true});
+        }
+    }
+
+    /** Whether the browser lists a microphone at all, though it would not open one. */
+    static async #hasMicrophone() {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            return devices.some(device => device.kind === 'audioinput');
+        } catch (error) {
+            return false;
         }
     }
 
