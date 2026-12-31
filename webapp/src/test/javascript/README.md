@@ -1,62 +1,34 @@
-# JavaScript Pitch Detector Tests
+# Tests of the web app's pitch detection
 
-This directory contains tests for the JavaScript implementations of the YIN and MPM pitch detection algorithms.
+The web app finds the pitch with the same methods as the apps, written again in JavaScript
+(`webapp/src/main/resources/static/scripts`): `McLeodMethod.js`, `YinMethod.js` and `Fft.js` follow
+the Java classes of the shared code line by line; `MPMPitchDetector.js`, `YINPitchDetector.js` and
+`HybridPitchDetector.js` are what the pages call; `PitchListener.js` cuts the microphone's sound
+into frames. See [docs/pitch-detection.md](../../../../docs/pitch-detection.md).
 
-## Test Files
+Both files here need Node and nothing else.
 
-- **YINPitchDetectorTest.js**: Contains tests for the YINPitchDetector implementation.
-- **MPMPitchDetectorTest.js**: Contains tests for the MPMPitchDetector implementation.
-- **index.html**: A simple HTML test runner that can be used to run the tests in a browser.
+## `detectors.test.mjs`
 
-## Running the Tests
+Tests on made tones: the notes of a harp from low to high, strong overtones, a bend, silence,
+noise, the range of the harp, and the framing.
 
-There are two ways to run the tests:
+```
+./gradlew :webapp:jsTest
+node --test webapp/src/test/javascript/detectors.test.mjs
+```
 
-### 1. Using the HTML Test Runner
+The task is not part of `check`, so that the build does not need Node.
 
-1. Open the `index.html` file in a web browser.
-2. Click the "Run All Tests" button.
-3. The test results will be displayed on the page.
+## `recordings.mjs`
 
-### 2. Using Jest or Another JavaScript Testing Framework
+Measures the detectors on recordings of harmonicas and counts as the recording benchmark of the
+Java code does, so that the numbers can be laid side by side. The recordings are not part of the
+repository; `tools/pitch-corpus/prepare.py` makes the folder.
 
-The test files are written in a way that they can be adapted to work with Jest or another JavaScript testing framework. To run the tests with Jest:
+```
+node webapp/src/test/javascript/recordings.mjs <corpus> [--frame=4096] [--hop=2205]
+     [--confidence=0.7] [--keys=REGEX] [--scripts=<folder of detectors>]
+```
 
-1. Install Jest: `npm install --save-dev jest`
-2. Configure Jest to handle ES modules (if necessary).
-3. Run the tests: `jest`
-
-## Test Coverage
-
-The tests cover the following scenarios:
-
-### YIN Pitch Detector Tests
-
-- Detection of pitch with a pure sine wave
-- Detection of pitch with silence (should return NO_DETECTED_PITCH)
-- Detection of pitch with noise (should return NO_DETECTED_PITCH)
-- Detection of pitch with white noise
-- Detection of pitch with mixed frequencies
-
-### MPM Pitch Detector Tests
-
-- Detection of pitch with a pure sine wave
-- Detection of pitch with silence (should return NO_DETECTED_PITCH)
-- Detection of pitch with noise (should return NO_DETECTED_PITCH)
-- Detection of pitch with low and high frequencies
-- Detection of pitch with harmonics
-- Detection of pitch with different amplitudes
-- Detection of pitch with different frequencies
-- Testing frequency range settings
-- Testing with mixed frequencies
-
-## Helper Functions
-
-Both test files include helper functions for generating test audio data:
-
-- `generateSineWave`: Generates a sine wave with a specified frequency, sample rate, and duration.
-- `generateMixedSineWaveWithAmplitudes`: Generates a sine wave with two combined frequencies and different amplitudes.
-- `generateSineWaveWithNoise`: Generates a sine wave with added white noise.
-- `generateOverlappingSineWave`: Generates a sine wave signal that combines two overlapping sine waves with different frequencies and amplitudes.
-
-These functions are used to create test data for the various test scenarios.
+`--scripts` measures another set of detector files, an older state for example.

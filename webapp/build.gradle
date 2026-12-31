@@ -76,3 +76,11 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// The tests of the web app's pitch detection (JavaScript). They need Node and nothing else, and
+// are not part of check, so that the build does not need Node.
+tasks.register('jsTest', Exec) {
+    group = 'verification'
+    description = "Runs the tests of the web app's JavaScript pitch detection with Node."
+    commandLine 'node', '--test', 'src/test/javascript/detectors.test.mjs'
+}
