@@ -98,6 +98,10 @@ public class HarpController
     this.window = window;
     this.executorService = executorService;
 
+    // A harmonica takes its frequencies from the concert pitch when it is created: the stored one
+    // has to be set before, or the harp of a new start is tuned to 440 Hz whatever is stored.
+    NoteLookup.setConcertPitchByIndex(model.getStoredConcertPitchIndex());
+
     LoggingUtils.logDebug("Creating and setting harmonica using stored key and tune indices");
     this.harmonica =
         AbstractHarmonica.create(model.getStoredKeyIndex(), model.getStoredTuneIndex());
