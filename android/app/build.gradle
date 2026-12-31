@@ -185,6 +185,9 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def found = variant.runtimeConfiguration.incoming.artifacts.resolvedArtifacts
             .map { it.collect { artifact -> artifact.id.componentIdentifier.displayName } }
     def check = tasks.register("check${variant.name.capitalize()}HasNoLibraries") {
+        // As an input, so that what builds the shared code runs first: asked before that, the list
+        // cannot be had and the build fails.
+        inputs.property('libraries', found)
         doLast {
             def libraries = found.get().findAll { it != 'project :base' }
             if (!libraries.isEmpty()) {
