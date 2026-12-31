@@ -47,6 +47,7 @@ package de.schliweb.bluesharpbendingapp.favorites;
  * SOFTWARE.
  */
 
+import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -86,11 +87,14 @@ public final class FileFavoritesStorage implements FavoritesStorage {
   @Override
   public void write(String json) {
     try {
+      // The folder is missing on a new installation: without it nothing would be kept.
+      Files.createDirectories(file.getParent());
       Path tmp = Files.createTempFile(file.getParent(), "favorites", ".tmp");
       Files.writeString(tmp, json != null ? json : "", StandardCharsets.UTF_8);
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } catch (IOException e) {
-      // Best-effort; ignore to keep app resilient
+      // The favourites stay in memory for this run; the log says why they were not kept.
+      LoggingUtils.logError("The favourites cannot be written to " + file, e);
     }
   }
 }

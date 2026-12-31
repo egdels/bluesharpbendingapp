@@ -36,14 +36,13 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import de.schliweb.bluesharpbendingapp.R;
+import de.schliweb.bluesharpbendingapp.utils.LicenseTexts;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 /** About the app: its name and version, the user guide and the licences it has to show. */
 final class AboutScreen {
@@ -54,20 +53,8 @@ final class AboutScreen {
   static final String PRIVACY_POLICY =
       "https://www.letsbend.de/datenschutz.html#privacy_policy_android";
 
-  /** The licence texts by the name of their file, called by what they are. */
-  private static final Map<String, String> TITLES =
-      Map.of(
-          "1_LetsBend_LICENSE.txt", "Let's Bend – MIT License",
-          "2_LetsBend_NOTICE.txt", "Let's Bend – Notices",
-          "3_BasicPitch_LICENSE.txt", "Basic Pitch – Apache License 2.0",
-          "4_BasicPitch_NOTICE.txt", "Basic Pitch – Notice",
-          "5_NCNN_LICENSE.txt", "NCNN – BSD 3-Clause License");
-
   /** The folder of the assets with the licence texts. */
   static final String LICENSES = "licenses";
-
-  /** A line drawn with twenty or more of the same sign. */
-  private static final Pattern RULE = Pattern.compile("([-=*_])\\1{19,}");
 
   final ScrollView root;
 
@@ -138,18 +125,9 @@ final class AboutScreen {
     }
   }
 
-  /**
-   * What a licence text is called in the list: by its project and licence if it is one of those the
-   * app is known to carry, else by its file, "6_Other_LICENSE.txt" as "Other LICENSE".
-   */
+  /** What a licence text is called in the list; see {@link LicenseTexts#title}. */
   static String title(String fileName) {
-    String known = TITLES.get(fileName);
-    if (known != null) {
-      return known;
-    }
-    String name =
-        fileName.endsWith(".txt") ? fileName.substring(0, fileName.length() - 4) : fileName;
-    return name.replaceFirst("^\\d+_", "").replace('_', ' ');
+    return LicenseTexts.title(fileName);
   }
 
   private void showLicenses() {
@@ -182,31 +160,9 @@ final class AboutScreen {
     }
   }
 
-  /**
-   * Makes a licence text fit a narrow dialog. The files are broken into lines of about 75
-   * characters, which are broken again on a phone and leave every second line short: lines that
-   * belong to one paragraph are joined, unless a line ends a sentence, and rules of dashes are cut
-   * to a length that fits.
-   */
+  /** Makes a licence text fit a narrow dialog; see {@link LicenseTexts#readable}. */
   static String readable(String text) {
-    String[] lines = text.replace("\r", "").split("\n", -1);
-    StringBuilder out = new StringBuilder(text.length());
-    for (int i = 0; i < lines.length; i++) {
-      String line = RULE.matcher(lines[i]).replaceAll("$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1$1");
-      out.append(line);
-      if (i == lines.length - 1) {
-        break;
-      }
-      String next = lines[i + 1];
-      boolean continues =
-          line.length() >= 50
-              && !line.endsWith(".")
-              && !next.isEmpty()
-              && Character.isLetterOrDigit(next.charAt(0))
-              && Character.isLetterOrDigit(line.charAt(0));
-      out.append(continues ? ' ' : '\n');
-    }
-    return out.toString();
+    return LicenseTexts.readable(text);
   }
 
   private void showLicense(CharSequence title, String file) {

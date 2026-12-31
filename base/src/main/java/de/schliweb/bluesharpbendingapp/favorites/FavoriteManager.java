@@ -49,9 +49,6 @@ package de.schliweb.bluesharpbendingapp.favorites;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
  * Platform-neutral FavoriteManager using a pluggable FavoritesStorage.
@@ -199,62 +196,55 @@ public class FavoriteManager {
     String raw = storage.read();
     if (raw == null || raw.isEmpty()) return result;
     try {
-      JSONArray arr = new JSONArray(raw);
-      for (int i = 0; i < arr.length(); i++) {
-        JSONObject obj = arr.optJSONObject(i);
-        if (obj == null) continue;
+      if (!(Json.read(raw) instanceof List<?> entries)) return result;
+      for (int i = 0; i < entries.size(); i++) {
+        if (!(entries.get(i) instanceof Map<?, ?> obj)) continue;
         Favorite f = new Favorite();
         f.id = optString(obj, "id", UUID.randomUUID().toString());
         f.label = optString(obj, "label", null);
         f.tuningId = optString(obj, "tuningId", null);
         f.tuningHash = optString(obj, "tuningHash", null);
         f.key = optString(obj, "key", null);
-        if (obj.has("holes") && !obj.isNull("holes")) {
-          f.holes = obj.optInt("holes");
-        } else {
-          f.holes = null;
-        }
-        long created = obj.optLong("createdAt", System.currentTimeMillis());
-        f.createdAt = created;
-        f.sortOrder = obj.optInt("sortOrder", i);
+        f.holes =
+            obj.get("holes") instanceof Number holes ? Integer.valueOf(holes.intValue()) : null;
+        f.createdAt =
+            obj.get("createdAt") instanceof Number created
+                ? created.longValue()
+                : System.currentTimeMillis();
+        f.sortOrder = obj.get("sortOrder") instanceof Number order ? order.intValue() : i;
         if (f.tuningId != null && f.key != null) {
           result.add(f);
         }
       }
-    } catch (JSONException ignored) {
+    } catch (IllegalArgumentException ignored) {
       // Corrupt data -> treat as empty per defensive policy.
+      return new ArrayList<>();
     }
     return result;
   }
 
   private static String toJsonString(List<Favorite> list) {
-    JSONArray arr = new JSONArray();
+    StringBuilder out = new StringBuilder("[");
     for (Favorite f : list) {
-      JSONObject obj = new JSONObject();
-      try {
-        obj.put("id", f.id);
-        if (f.label != null) obj.put("label", f.label);
-        else obj.put("label", JSONObject.NULL);
-        obj.put("tuningId", f.tuningId);
-        if (f.tuningHash != null) obj.put("tuningHash", f.tuningHash);
-        else obj.put("tuningHash", JSONObject.NULL);
-        obj.put("key", f.key);
-        if (f.holes != null) obj.put("holes", f.holes);
-        else obj.put("holes", JSONObject.NULL);
-        obj.put("createdAt", f.createdAt != null ? f.createdAt : System.currentTimeMillis());
-        obj.put("sortOrder", f.sortOrder);
-      } catch (JSONException ignored) {
-      }
-      arr.put(obj);
+      if (out.length() > 1) out.append(',');
+      out.append("{\"id\":").append(Json.write(f.id));
+      out.append(",\"label\":").append(Json.write(f.label));
+      out.append(",\"tuningId\":").append(Json.write(f.tuningId));
+      out.append(",\"tuningHash\":").append(Json.write(f.tuningHash));
+      out.append(",\"key\":").append(Json.write(f.key));
+      out.append(",\"holes\":").append(f.holes != null ? f.holes.toString() : "null");
+      out.append(",\"createdAt\":")
+          .append(f.createdAt != null ? f.createdAt : System.currentTimeMillis());
+      out.append(",\"sortOrder\":").append(f.sortOrder);
+      out.append('}');
     }
-    return arr.toString();
+    return out.append(']').toString();
   }
 
-  private static String optString(JSONObject obj, String key, String def) {
-    if (!obj.has(key) || obj.isNull(key)) return def;
-    String v = obj.optString(key, def);
-    if (v == null) return def;
-    v = v.trim();
+  private static String optString(Map<?, ?> obj, String key, String def) {
+    Object value = obj.get(key);
+    if (value == null) return def;
+    String v = String.valueOf(value).trim();
     if ("null".equalsIgnoreCase(v)) return def;
     return v.isEmpty() ? def : v;
   }

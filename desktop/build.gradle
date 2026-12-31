@@ -26,29 +26,41 @@ plugins {
 }
 
 javafx {
-    // Configures the JavaFX plugin with the required version and modules
     version = '23.0.2'
-    modules = ['javafx.controls', // Enables JavaFX controls module
-               'javafx.fxml', // Enables JavaFX FXML module
-               'javafx.graphics' // Enables JavaFX graphics module
-    ]
+    modules = ['javafx.controls', 'javafx.graphics']
 }
 
 dependencies {
-    // Adds dependency on the project named ':base'
-    implementation project(':base')
-    implementation 'ch.qos.logback:logback-classic:1.6.6'
-    // Add structured logging support
-    implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
-
-    // Provide org.json at runtime for desktop, since base uses compileOnly
-    runtimeOnly 'org.json:json:20250517'
-
-    // TestFX dependencies for UI testing
-    testImplementation 'org.testfx:testfx-core:4.0.18'
-    testImplementation 'org.testfx:testfx-junit5:4.0.18'
-    testImplementation 'org.hamcrest:hamcrest:3.0'
+    // The shared code alone, without the libraries it is built with: it logs with the JDK where
+    // SLF4J is missing, and the app wires its parts by hand.
+    implementation(project(':base')) { transitive = false }
 }
+
+// The app is made of the JDK, JavaFX and the shared code. Fails if anything else would get in.
+def onlyJavaFx = tasks.register('onlyJavaFx') {
+    description = 'Fails if anything but JavaFX and the shared code would get into the app.'
+    def names = configurations.runtimeClasspath.incoming.artifacts.resolvedArtifacts.map {
+        it.collect { artifact -> artifact.id.componentIdentifier.displayName }
+    }
+    doLast {
+        def others = names.get().findAll { !it.startsWith('org.openjfx:javafx-') && it != 'project :base' }
+        if (others) {
+            throw new GradleException("Not allowed in the desktop app: ${others}")
+        }
+    }
+}
+tasks.named('jar') { dependsOn onlyJavaFx }
+tasks.named('check') { dependsOn onlyJavaFx }
+
+// The licence texts the app shows, under the names the shared code lists them by.
+def licenseTexts = [
+        'LICENSE'                                 : '1_LetsBend_LICENSE.txt',
+        'NOTICE'                                  : '2_LetsBend_NOTICE.txt',
+        'third_party_licenses/basic-pitch/LICENSE': '3_BasicPitch_LICENSE.txt',
+        'third_party_licenses/basic-pitch/NOTICE' : '4_BasicPitch_NOTICE.txt',
+        'third_party_licenses/ncnn/LICENSE.txt'   : '5_NCNN_LICENSE.txt',
+        'third_party_licenses/openjfx/LICENSE'    : '6_OpenJFX_LICENSE.txt',
+]
 
 // Application-specific configurations
 application {
@@ -79,6 +91,12 @@ jar {
 // of each OS on that OS. Built by :base:buildNcnnHost (gradle/ncnn-host.gradle).
 evaluationDependsOn(':base')
 processResources {
+    licenseTexts.each { source, name ->
+        from(rootProject.file(source)) {
+            into 'licenses'
+            rename { name }
+        }
+    }
     dependsOn ':base:buildNcnnHost'
     from(project(':base').ext.ncnnHostLib) {
         into 'native'
@@ -91,7 +109,7 @@ import org.gradle.internal.os.OperatingSystem
 // java.logging used to come in only transitively (java.naming -> java.security.sasl ->
 // java.logging); it is listed explicitly.
 // java.prefs holds the user settings (PreferencesSettingsStore).
-def jvmModules = ['java.base','java.naming', 'java.desktop', 'java.scripting', 'java.logging', 'java.prefs', 'jdk.unsupported', 'jdk.crypto.ec']
+def jvmModules = ['java.base', 'java.desktop', 'java.logging', 'java.prefs', 'jdk.unsupported', 'jdk.crypto.ec']
 def jdkPath = System.properties['java.home'] // Gets the JDK base path
 def jdkModulesPath = "${jdkPath}/jmods" // Defines the path to JDK modules
 
@@ -240,8 +258,18 @@ tasks.register('jpackageAppImage', Exec) {
 }
 
 test {
-    // Configures the test task to use JUnit 5 (JUnit Platform)
     useJUnitPlatform()
+    // The tests build the screens without showing a window; on macOS the test process then gets
+    // no place in the Dock and does not come to the front.
+    jvmArgs '-Dglass.taskbarApplication=false'
+    // -Ptrial=<folder> has AppTrial walk through the whole app and leave pictures there.
+    if (project.hasProperty('trial')) {
+        systemProperty 'letsbend.trial', project.property('trial')
+        if (project.hasProperty('trial.language')) {
+            systemProperty 'letsbend.trial.language', project.property('trial.language')
+        }
+        outputs.upToDateWhen { false }
+    }
 }
 
 /**

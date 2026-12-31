@@ -23,56 +23,32 @@
  */
 package de.schliweb.bluesharpbendingapp.app;
 
-import de.schliweb.bluesharpbendingapp.controller.MainController;
-import de.schliweb.bluesharpbendingapp.utils.I18nUtils;
+import de.schliweb.bluesharpbendingapp.model.microphone.desktop.MicrophoneDesktop;
+import de.schliweb.bluesharpbendingapp.service.PreferencesSettingsStore;
 import de.schliweb.bluesharpbendingapp.utils.LoggingContext;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
-import de.schliweb.bluesharpbendingapp.view.desktop.MainWindowDesktopFXController;
+import java.io.InputStream;
+import java.net.URL;
 import java.util.Objects;
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
+import javafx.application.ColorScheme;
+import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
- * The MainDesktop class serves as the entry point for the desktop application. It extends the
- * {@code Application} class from JavaFX to manage the lifecycle of the application and initialize
- * the main user interface, controllers, and services.
- *
- * <p>Key responsibilities: - Launching the application and initializing required resources. -
- * Setting up the primary stage with the main window layout and styles. - Managing the application
- * lifecycle, including start and stop processes.
- *
- * <p>This class initializes: - JavaFX user interface from an FXML file. - The main controller
- * responsible for application workflow and interaction with models. - Temporary directory and file
- * to store application data during runtime.
- *
- * <p>Methods: - {@code main(String[] args)}: Entry point to launch the application. - {@code
- * start(Stage primaryStage)}: Called during application startup to set up the GUI and initialize
- * required components. - {@code stop()}: Called during application termination to perform cleanup
- * operations and properly shut down resources.
+ * The desktop app: one window, built in code. It follows the system between light and dark, and
+ * stops listening while its window is minimised.
  */
 public class MainDesktop extends Application {
 
-  /** The platform directories for data, logs and the legacy directory of versions up to 3.9. */
-  private static final AppDirectories DIRECTORIES = AppDirectories.forCurrentUser();
+  private AppGraph graph;
 
   /**
-   * A private instance of `MainController` used as the primary controller within the application.
-   * This variable serves as the main interface for coordinating and managing application-level
-   * logic or interactions between various components. Typically, it may handle tasks such as
-   * navigating between views, processing user actions, and updating the user interface based on
-   * state changes.
-   */
-  private MainController controller;
-
-  /**
-   * Main entry point for the application. This method invokes the version retrieval logic and
-   * launches the application.
+   * Starts the app.
    *
-   * @param args command-line arguments passed to the application, typically used for configuration
-   *     or initialization purposes.
+   * @param args the arguments of the command line
    */
   public static void main(String[] args) {
     LoggingContext.setComponent("MainDesktop");
@@ -80,86 +56,72 @@ public class MainDesktop extends Application {
     launch(args);
   }
 
-  /**
-   * Initializes and starts the application's user interface. This method is called automatically by
-   * the JavaFX runtime after the application has been launched. It performs the following
-   * operations: - Loads the main window FXML layout - Sets up the scene with appropriate
-   * stylesheets - Initializes dependency injection - Configures the main controller - Displays the
-   * primary stage
-   *
-   * @param primaryStage the primary stage for this application, onto which the application scene
-   *     can be set
-   */
+  /** The style sheets of a window: the colours, light or dark, and what is drawn with them. */
+  static String[] styleSheets(boolean isDark) {
+    return new String[] {sheet(isDark ? "dark.css" : "light.css"), sheet("app.css")};
+  }
+
+  private static String sheet(String name) {
+    URL url = MainDesktop.class.getResource(name);
+    return Objects.requireNonNull(url, name).toExternalForm();
+  }
+
   @Override
-  public void start(Stage primaryStage) {
+  public void start(Stage stage) {
     try {
-      // Load the FXML file for the main window with the resource bundle
-      FXMLLoader loader =
-          new FXMLLoader(
-              getClass().getResource("/fxml/main-window.fxml"), I18nUtils.getResourceBundle());
-      Parent rootNode = loader.load();
-      MainWindowDesktopFXController mainWindowController = loader.getController();
+      AppWindow window = new AppWindow();
+      graph =
+          new AppGraph(
+              AppDirectories.forCurrentUser(),
+              new PreferencesSettingsStore(),
+              window,
+              new MicrophoneDesktop());
+      window.attach(graph);
 
-      // Create a scene with the loaded FXML
-      Scene scene = new Scene(rootNode);
-      scene
-          .getStylesheets()
-          .add(
-              Objects.requireNonNull(getClass().getResource("/styles/main-window.css"))
-                  .toExternalForm());
+      Scene scene = new Scene(window.root, 980, 680);
+      var scheme = Platform.getPreferences().colorSchemeProperty();
+      scene.getStylesheets().setAll(styleSheets(scheme.get() == ColorScheme.DARK));
+      scheme.addListener(
+          (property, before, now) ->
+              scene.getStylesheets().setAll(styleSheets(now == ColorScheme.DARK)));
 
-      // Initialize the application with dependency injection
-      BlueSharpBendingDesktopApplication app = new BlueSharpBendingDesktopApplication();
-      app.initializeDependencyInjection(DIRECTORIES, mainWindowController);
-
-      // Get the main controller from the Dagger component
-      controller = app.getAppComponent().getMainController();
-
-      // Inject dependencies into the main window controller
-      app.getAppComponent().inject(mainWindowController);
-
-      // Start the controller
-      controller.start();
-
-      primaryStage
+      graph.main().start();
+      stage
           .iconifiedProperty()
           .addListener(
-              (obs, wasIconified, isIconified) -> {
+              (property, wasIconified, isIconified) -> {
                 if (isIconified) {
-                  LoggingUtils.logDebug("Application minimized");
-                  controller.stop();
+                  graph.main().stop();
                 } else {
-                  LoggingUtils.logDebug("Application restored");
-                  controller.start();
+                  graph.main().start();
                 }
               });
 
-      // Set the scene and show the stage
-      primaryStage.setScene(scene);
-      primaryStage.setTitle("Let's Bend - Desktop");
-      primaryStage.show();
-
-      // Log successful application startup
-      LoggingContext.setComponent("MainDesktop");
+      try (InputStream icon = MainDesktop.class.getResourceAsStream("/ic_launcher_round.png")) {
+        if (icon != null) {
+          stage.getIcons().add(new Image(icon));
+        }
+      }
+      stage.setScene(scene);
+      stage.setTitle("Let's Bend");
+      stage.setMinWidth(640);
+      stage.setMinHeight(480);
+      stage.show();
       LoggingUtils.logInitialized("Desktop Application UI");
     } catch (Exception e) {
-      // Log an error if something goes wrong during application startup
       LoggingContext.setComponent("MainDesktop");
       LoggingUtils.logError("Error while starting the application", e);
+      Platform.exit();
     }
   }
 
-  /**
-   * Performs cleanup operations when the application is about to stop. This method is called
-   * automatically by the JavaFX runtime when the application is shutting down. It handles the
-   * following tasks: - Logs the application shutdown event - Calls the controller's stop method to
-   * perform any necessary cleanup - Terminates the application process
-   */
   @Override
   public void stop() {
     LoggingContext.setComponent("MainDesktop");
     LoggingUtils.logAppShutdown("Desktop Application");
-    controller.stop();
+    if (graph != null) {
+      graph.main().stop();
+    }
     System.exit(0);
   }
 }

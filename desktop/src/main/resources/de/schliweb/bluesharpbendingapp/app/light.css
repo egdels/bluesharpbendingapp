@@ -1,0 +1,8 @@
+/* The colours of the light interface; app.css draws with them. */
+.root {
+    -lb-brand: #0061A4; -lb-screen: #FDFCFF; -lb-paper: #FFFFFF; -lb-ink: #1A1C1E;
+    -lb-muted: #43474E; -lb-line: #C9CCD3; -lb-soft: #EEF0F4; -lb-on-brand: #FFFFFF;
+    -lb-press: #D3E3F3; -lb-veil: rgba(0, 0, 0, 0.40);
+    -lb-note-plain: #5B5A60; -lb-note-blow-bend: #FF6A00; -lb-note-draw-bend: #0057FF;
+    -lb-note-over: #E100E1; -lb-note-chord: #FFC107; -lb-on-note: #FFFFFF; -lb-on-chord: #1A1C1E;
+}

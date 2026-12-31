@@ -23,111 +23,98 @@
  */
 package de.schliweb.bluesharpbendingapp.app;
 
-import ch.qos.logback.classic.LoggerContext;
-import ch.qos.logback.classic.joran.JoranConfigurator;
-import de.schliweb.bluesharpbendingapp.utils.LoggingContext;
-import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Locale;
-import org.slf4j.LoggerFactory;
+import java.util.logging.ConsoleHandler;
+import java.util.logging.FileHandler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 /**
- * Entry point for the application. The Launcher class is used to initialize and configure the
- * application environment before delegating control to the main application logic. This includes
- * setting up logging configurations and ensuring necessary directories exist.
+ * Where the app starts: sets up the log and hands over to {@link MainDesktop}. A class of its own
+ * that is no JavaFX application, so that the app starts from a plain jar.
+ *
+ * <p>The log is written with the JDK's own logging, to a few files of limited size in the log
+ * directory of the system. {@code --logging.profile=PROD}, as the packages are started, logs what
+ * matters; without it everything is logged, to the console as well.
  */
 public class Launcher {
 
+  /** The system property that names another log directory than the system's. */
+  static final String LOG_DIR_PROPERTY = "bluesharpbendingapp.log.dir";
+
+  /** The name of the logger the shared code writes to. */
+  static final String LOGGER = "LetsBend";
+
+  private static final int LOG_FILE_BYTES = 1_000_000;
+  private static final int LOG_FILES = 3;
+
+  // Kept, or the logger and its settings could be collected.
+  @SuppressWarnings("UnusedVariable")
+  private static Logger logger;
+
   /**
-   * The main entry point of the application. Initializes logging configurations based on the
-   * provided command-line arguments and ensures necessary directories exist before delegating
-   * control to the main application logic.
+   * Starts the app.
    *
-   * @param args command-line arguments passed to the application. If an argument in the form
-   *     "--logging.profile=<profile>" is provided, it specifies the logging profile to be used.
-   *     Defaults to "DEV" if no such argument is provided.
+   * @param args the arguments of the command line
    */
   public static void main(String[] args) {
-
-    String loggingProfile = "DEV";
-
+    String profile = "DEV";
     for (String arg : args) {
       if (arg.startsWith("--logging.profile=")) {
-        loggingProfile = arg.substring("--logging.profile=".length()).toUpperCase(Locale.ROOT);
+        profile = arg.substring("--logging.profile=".length()).toUpperCase(Locale.ROOT);
         break;
       }
     }
-
-    ensureLogsDirectory();
-
-    configureLogging(loggingProfile);
-
+    configureLogging(logDirectory(), "PROD".equals(profile));
     MainDesktop.main(args);
   }
 
-  /**
-   * Configures the logging framework (Logback) based on the specified profile. This method
-   * dynamically loads the logback configuration file corresponding to the given profile.
-   *
-   * @param profile the name of the profile for which the logback configuration file should be
-   *     loaded. This is used to determine the specific logback configuration file, e.g., "dev" or
-   *     "prod". The logback configuration file is expected to be named in the format
-   *     "logback-{profile}.xml" and located in the "config" directory.
-   */
-  private static void configureLogging(String profile) {
-    try {
-      LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
-      JoranConfigurator configurator = new JoranConfigurator();
-      configurator.setContext(context);
-      context.reset();
-
-      // Construct the logback configuration file path based on the given profile
-      String configFile = "config/logback-" + profile.toLowerCase(Locale.ROOT) + ".xml";
-
-      // Load the configuration file from the classpath
-      ClassLoader classLoader = Launcher.class.getClassLoader();
-      if (classLoader.getResource(configFile) != null) {
-        // Configure Logback directly from the InputStream of the classpath resource
-        configurator.doConfigure(classLoader.getResourceAsStream(configFile));
-        LoggingContext.setComponent("Launcher");
-        LoggingUtils.logConfigChange("Logging", "configuration", configFile);
-      } else {
-        // Print an error message if the configuration file is not found in the classpath
-        LoggingContext.setComponent("Launcher");
-        LoggingUtils.logError("Logback configuration file not found", configFile);
-      }
-    } catch (Exception e) {
-      // Handle any exceptions during the Logback configuration process
-      LoggingContext.setComponent("Launcher");
-      LoggingUtils.logError("Error loading Logback configuration", e);
-    }
+  private static Path logDirectory() {
+    String configured = System.getProperty(LOG_DIR_PROPERTY);
+    return configured == null || configured.isBlank()
+        ? AppDirectories.forCurrentUser().logDir()
+        : Paths.get(configured);
   }
 
   /**
-   * System property with the log directory, read by {@code config/logback-prod.xml}. Set from
-   * {@link AppDirectories#logDir()} unless given on the command line.
+   * Sets up the log.
+   *
+   * @param directory where the log files are written
+   * @param isProduction whether only what matters is logged, and nothing to the console
    */
-  static final String LOG_DIR_PROPERTY = "bluesharpbendingapp.log.dir";
-
-  /**
-   * Determines the platform log directory (see {@link AppDirectories}), publishes it as system
-   * property {@value #LOG_DIR_PROPERTY} for the logging configuration and creates it.
-   */
-  private static void ensureLogsDirectory() {
-    String configured = System.getProperty(LOG_DIR_PROPERTY);
-    Path logsDir =
-        configured == null || configured.isBlank()
-            ? AppDirectories.forCurrentUser().logDir()
-            : Paths.get(configured);
-    System.setProperty(LOG_DIR_PROPERTY, logsDir.toString());
-    try {
-      Files.createDirectories(logsDir);
-    } catch (IOException e) {
-      // Logging is not configured yet; the file appender reports its own errors later.
-      System.err.println("Failed to create logs directory " + logsDir + ": " + e.getMessage());
+  static void configureLogging(Path directory, boolean isProduction) {
+    System.setProperty(
+        "java.util.logging.SimpleFormatter.format", "%1$tF %1$tT.%1$tL %4$-7s %5$s%6$s%n");
+    Logger log = Logger.getLogger(LOGGER);
+    Level level = isProduction ? Level.INFO : Level.FINE;
+    log.setLevel(level);
+    log.setUseParentHandlers(false);
+    for (var handler : log.getHandlers()) {
+      log.removeHandler(handler);
+      handler.close();
     }
+    if (!isProduction) {
+      ConsoleHandler console = new ConsoleHandler();
+      console.setLevel(level);
+      log.addHandler(console);
+    }
+    try {
+      Files.createDirectories(directory);
+      FileHandler file =
+          new FileHandler(
+              directory.resolve("letsbend.%g.log").toString(), LOG_FILE_BYTES, LOG_FILES, true);
+      file.setLevel(level);
+      file.setFormatter(new SimpleFormatter());
+      log.addHandler(file);
+    } catch (IOException | SecurityException e) {
+      // The app works without a log file.
+      System.err.println("No log file in " + directory + ": " + e.getMessage());
+    }
+    logger = log;
   }
 }

@@ -1,0 +1,151 @@
+/* How the interface looks. The colours come from light.css or dark.css. */
+.root {
+    -fx-font-size: 14px;
+    -fx-base: -lb-soft;
+    -fx-background: -lb-screen;
+    -fx-control-inner-background: -lb-paper;
+    -fx-accent: -lb-brand;
+    -fx-focus-color: -lb-brand;
+    -fx-faint-focus-color: transparent;
+    -fx-selection-bar: -lb-brand;
+    -fx-selection-bar-non-focused: -lb-press;
+}
+.window { -fx-background-color: -lb-screen; }
+.label { -fx-text-fill: -lb-ink; }
+.muted { -fx-text-fill: -lb-muted; }
+
+/* The frame that shows where the keyboard is appears when the keyboard is used, not on a click. */
+
+/* The top line */
+.top-line { -fx-padding: 14 24 10 24; }
+.tab { -fx-background-color: transparent; -fx-background-radius: 10; -fx-padding: 8 16;
+    -fx-text-fill: -lb-muted; -fx-font-size: 15px; -fx-cursor: hand; }
+.tab:hover { -fx-background-color: -lb-soft; }
+.tab:focus-visible { -fx-background-color: -lb-brand, -lb-screen; -fx-background-insets: 0, 2; }
+.tab:current { -fx-background-color: -lb-press; -fx-text-fill: -lb-ink; -fx-font-weight: bold; }
+.tab:current:focus-visible { -fx-background-color: -lb-brand, -lb-press; -fx-background-insets: 0, 2; }
+.favorites-menu { -fx-background-color: transparent; -fx-background-radius: 10; -fx-padding: 3 6;
+    -fx-cursor: hand; }
+.favorites-menu > .label { -fx-text-fill: -lb-brand; -fx-font-size: 15px; }
+.favorites-menu:hover, .favorites-menu:showing { -fx-background-color: -lb-soft; }
+.favorites-menu:focus-visible { -fx-background-color: -lb-brand, -lb-screen; -fx-background-insets: 0, 2; }
+.favorites-menu > .arrow-button > .arrow { -fx-background-color: -lb-brand; }
+
+/* What scrolls shows a thin bar */
+.scroll-bar { -fx-background-color: transparent; -fx-padding: 2; }
+.scroll-bar > .track, .scroll-bar > .track-background { -fx-background-color: transparent; }
+.scroll-bar > .thumb { -fx-background-color: -lb-line; -fx-background-insets: 0;
+    -fx-background-radius: 4; }
+.scroll-bar > .thumb:hover, .scroll-bar > .thumb:pressed { -fx-background-color: -lb-muted; }
+.scroll-bar > .increment-button, .scroll-bar > .decrement-button { -fx-padding: 0;
+    -fx-background-color: transparent; }
+.scroll-bar > .increment-button > .increment-arrow,
+.scroll-bar > .decrement-button > .decrement-arrow { -fx-shape: null; -fx-padding: 0; }
+.scroll-bar:vertical { -fx-pref-width: 12; }
+.scroll-bar:horizontal { -fx-pref-height: 12; }
+
+/* Pages of settings and texts */
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
+.scroll-pane { -fx-padding: 0; }
+.page { -fx-padding: 12 24 32 24; }
+.column { -fx-spacing: 14; }
+.heading { -fx-text-fill: -lb-brand; -fx-font-size: 13px; -fx-font-weight: bold;
+    -fx-padding: 14 0 0 4; }
+.card { -fx-background-color: -lb-line, -lb-paper; -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15; -fx-padding: 8 20; }
+.row { -fx-min-height: 52; }
+.value { -fx-text-fill: -lb-muted; }
+.about { -fx-padding: 32 24 20 24; -fx-spacing: 6; }
+.logo { -fx-background-color: #0061A4; -fx-background-radius: 24; -fx-padding: 12; }
+.app-name { -fx-font-size: 26px; -fx-font-weight: bold; -fx-padding: 10 0 0 0; }
+
+/* Buttons */
+.filled { -fx-background-color: -lb-brand; -fx-background-radius: 24; -fx-padding: 12 28;
+    -fx-text-fill: -lb-on-brand; -fx-font-size: 15px; -fx-font-weight: bold; -fx-cursor: hand; }
+.filled:hover { -fx-opacity: 0.92; }
+.filled:focus-visible { -fx-background-color: -lb-ink, -lb-brand; -fx-background-insets: 0, 2; }
+.quiet { -fx-background-color: transparent; -fx-background-radius: 10; -fx-padding: 8 14;
+    -fx-text-fill: -lb-brand; -fx-font-weight: bold; -fx-cursor: hand; }
+.quiet:hover { -fx-background-color: -lb-soft; }
+.quiet:armed { -fx-background-color: -lb-press; }
+.quiet:focus-visible { -fx-background-color: -lb-brand, -lb-paper; -fx-background-insets: 0, 2; }
+.quiet:focus-visible:hover { -fx-background-color: -lb-brand, -lb-soft; -fx-background-insets: 0, 2; }
+.sign { -fx-padding: 8; }
+.icon { -fx-fill: transparent; -fx-stroke: -lb-brand; -fx-stroke-width: 2;
+    -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.favorite { -fx-text-fill: -lb-ink; -fx-font-weight: normal; -fx-padding: 10 12; }
+.favorite.current { -fx-font-weight: bold; }
+
+/* Choices, fields and switches */
+.choice, .text-field { -fx-background-color: -lb-line, -lb-paper; -fx-background-insets: 0, 1;
+    -fx-background-radius: 10, 9; }
+.choice { -fx-min-width: 220; -fx-pref-width: 220; }
+.choice:focus-visible, .text-field:focused { -fx-background-color: -lb-brand, -lb-paper;
+    -fx-background-insets: 0, 2; }
+.choice > .list-cell { -fx-padding: 8 4 8 12; -fx-text-fill: -lb-ink; -fx-background-color: transparent; }
+.choice > .arrow-button { -fx-background-color: transparent; -fx-padding: 0 12 0 8; }
+.choice > .arrow-button > .arrow { -fx-background-color: -lb-muted; }
+.combo-box-popup > .list-view { -fx-background-color: -lb-line, -lb-paper;
+    -fx-background-insets: 0, 1; -fx-background-radius: 10, 9; -fx-padding: 4; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: transparent; -fx-background-radius: 7; -fx-padding: 7 10;
+    -fx-text-fill: -lb-ink; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover {
+    -fx-background-color: -lb-soft; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: -lb-press; -fx-font-weight: bold; }
+.text-field { -fx-padding: 10 12; -fx-text-fill: -lb-ink; -fx-highlight-fill: -lb-press;
+    -fx-highlight-text-fill: -lb-ink; }
+.check-box > .box { -fx-background-color: -lb-muted, -lb-paper; -fx-background-insets: 0, 1.5;
+    -fx-background-radius: 5, 4; -fx-padding: 5; }
+.check-box:selected > .box { -fx-background-color: -lb-brand; }
+.check-box:selected > .box > .mark { -fx-background-color: -lb-on-brand; }
+.check-box:focus-visible > .box { -fx-background-color: -lb-brand, -lb-paper; -fx-background-insets: -2, 1.5; }
+.check-box:focus-visible:selected > .box { -fx-background-color: -lb-ink, -lb-brand; -fx-background-insets: -2, 0; }
+.context-menu { -fx-background-color: -lb-line, -lb-paper; -fx-background-insets: 0, 1;
+    -fx-background-radius: 10, 9; -fx-padding: 4; }
+.menu-item { -fx-background-radius: 7; -fx-padding: 7 14; }
+.menu-item > .label { -fx-text-fill: -lb-ink; }
+.menu-item:focus-visible { -fx-background-color: -lb-soft; }
+.menu-item:focus-visible > .label { -fx-text-fill: -lb-ink; }
+
+/* The training */
+.progress-bar { -fx-min-height: 8; -fx-pref-height: 8; -fx-max-height: 8; }
+.progress-bar > .track { -fx-background-color: -lb-soft; -fx-background-insets: 0;
+    -fx-background-radius: 4; }
+.progress-bar > .bar { -fx-background-color: -lb-brand; -fx-background-insets: 0;
+    -fx-background-radius: 4; -fx-padding: 4; }
+.cents { -fx-font-weight: bold; }
+
+/* The harp */
+.harp { -fx-padding: 0 24 24 24; }
+.harp-info { -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 2 0 12 0;
+    -fx-max-width: infinity; -fx-alignment: center; }
+.harp-grid { -fx-hgap: 6; -fx-vgap: 6; }
+.channel { -fx-text-fill: -lb-muted; -fx-font-weight: bold; }
+.note-view { -fx-cursor: hand; }
+.note-view.plain { -fx-background-color: -lb-note-plain; }
+.note-view.blow-bend { -fx-background-color: -lb-note-blow-bend; }
+.note-view.draw-bend { -fx-background-color: -lb-note-draw-bend; }
+.note-view.over { -fx-background-color: -lb-note-over; }
+.note-view.soft { -fx-background-color: -lb-line, -lb-soft; -fx-background-insets: 0, 1;
+    -fx-cursor: default; }
+.note-view.plain:chord, .note-view.blow-bend:chord, .note-view.draw-bend:chord,
+.note-view.over:chord, .note-view.soft:chord { -fx-background-color: -lb-note-chord;
+    -fx-background-insets: 0; }
+.note-view .note-name { -fx-fill: -lb-on-note; }
+.note-view .note-cents { -fx-opacity: 0.95; }
+.note-view .note-cents-plate { -fx-background-color: rgba(0, 0, 0, 0.45); }
+.note-view.soft .note-name { -fx-fill: -lb-ink; }
+.note-view:chord .note-name, .note-view.soft:chord .note-name { -fx-fill: -lb-on-chord; }
+.note-view.large { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 24, 0, 0, 6); }
+
+/* Sheets */
+.veil { -fx-background-color: -lb-veil; -fx-padding: 24; }
+.sheet { -fx-background-color: -lb-screen; -fx-background-radius: 20; -fx-padding: 24 24 14 24;
+    -fx-spacing: 14; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.30), 30, 0, 0, 8); }
+.sheet-title { -fx-font-size: 19px; -fx-font-weight: bold; }
+.sheet-buttons { -fx-padding: 4 0 0 0; }
+.license { -fx-font-size: 13px; }
+/* Behind a sheet: dimmed already, not grey as well. */
+.main:disabled, .main:disabled *, .veil:disabled, .veil:disabled * { -fx-opacity: 1; }

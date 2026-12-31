@@ -1,0 +1,8 @@
+/* The colours of the dark interface; app.css draws with them. */
+.root {
+    -lb-brand: #9ECAFF; -lb-screen: #1A1C1E; -lb-paper: #222529; -lb-ink: #E2E2E6;
+    -lb-muted: #C3C7CF; -lb-line: #44474E; -lb-soft: #2B2E33; -lb-on-brand: #003258;
+    -lb-press: #2F4156; -lb-veil: rgba(0, 0, 0, 0.60);
+    -lb-note-plain: #5B5A60; -lb-note-blow-bend: #FF6A00; -lb-note-draw-bend: #0057FF;
+    -lb-note-over: #E100E1; -lb-note-chord: #FFC107; -lb-on-note: #FFFFFF; -lb-on-chord: #1A1C1E;
+}

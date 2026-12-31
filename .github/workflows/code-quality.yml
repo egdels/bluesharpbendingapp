@@ -47,7 +47,8 @@ jobs:
     - name: Compile all modules with Error Prone
       run: ./gradlew :base:compileJava :desktop:compileJava :webapp:compileJava :android:compileDebugJavaWithJavac
 
-    # The desktop UI tests (TestFX) need a display; run them on a virtual X server.
+    # The desktop tests build the JavaFX screens, which needs a display; run them on a virtual X
+    # server.
     - name: Install Xvfb
       run: |
         sudo apt-get update -qq

@@ -25,5 +25,13 @@ reduced build, see docs/ncnn.md)
   License: third_party_licenses/ncnn/LICENSE.txt, which also holds the
   notices of the third-party components contained in NCNN.
 
-The Android app carries these texts in its assets (licenses/) and shows
-them under About > Open-source licenses.
+JavaFX (desktop app only: org.openjfx javafx-base, javafx-graphics,
+javafx-controls; the desktop packages also contain a Java runtime)
+  Copyright (c) Oracle and/or its affiliates.
+  Licensed under the GNU General Public License, version 2, with the
+  Classpath Exception.
+  Source: https://github.com/openjdk/jfx
+  License: third_party_licenses/openjfx/LICENSE
+
+The Android app and the desktop app carry these texts (licenses/) and
+show them under About > Open-source licenses.

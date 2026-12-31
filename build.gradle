@@ -80,17 +80,20 @@ subprojects {
 
             testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-            implementation "org.slf4j:slf4j-api:${slf4jVersion}"
+            // The desktop app is built from the JDK, JavaFX and the shared code alone.
+            if (project.name != 'desktop') {
+                implementation "org.slf4j:slf4j-api:${slf4jVersion}"
 
-            // Dependency Injection with Dagger
-            implementation "com.google.dagger:dagger:${daggerVersion}"
-            annotationProcessor "com.google.dagger:dagger-compiler:${daggerVersion}"
+                // Dependency Injection with Dagger
+                implementation "com.google.dagger:dagger:${daggerVersion}"
+                annotationProcessor "com.google.dagger:dagger-compiler:${daggerVersion}"
 
-            compileOnly "org.projectlombok:lombok:${lombokVersion}"
-            annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
+                compileOnly "org.projectlombok:lombok:${lombokVersion}"
+                annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-            testCompileOnly "org.projectlombok:lombok:${lombokVersion}"
-            testAnnotationProcessor "org.projectlombok:lombok:${lombokVersion}"
+                testCompileOnly "org.projectlombok:lombok:${lombokVersion}"
+                testAnnotationProcessor "org.projectlombok:lombok:${lombokVersion}"
+            }
 
             // Error Prone
             errorprone 'com.google.errorprone:error_prone_core:2.48.0'
