@@ -204,6 +204,10 @@ What the page does around the detectors (`Microphone.js`, `PitchListener.js`,
 
 - It asks the browser for the microphone without echo cancellation, noise suppression and
   automatic gain. These are made for speech and take a held note for noise.
+  Not so in Safari and on iPhone and iPad: there it takes the microphone as the browser gives
+  it. Without its echo cancellation, Safari was seen to hand the page the sound played too fast
+  for seconds at a time when the microphone and the loudspeaker are two devices. A held C4 was
+  measured at 276 Hz for ten seconds and then, without a gap, at 261 Hz.
 - It opens the audio at the moment Start is pressed, which some browsers require, and mixes all
   channels of the microphone into one.
 - A frame quieter than an RMS of 0.001 holds no note, as in the desktop app.
@@ -230,6 +234,10 @@ shows. On twelve short recordings joined with pauses, a minute in all, at a conf
 The same with YIN and Hybrid, and where the page listens itself. The line of the harp page lay a
 median of 1.5 cents from the reference. The display follows the sound by about 0.1 s.
 
+- Three switches in the address of the page help to look into a wrong pitch: `?trace` writes
+  what is heard into the browser's console, `?listen=page` keeps the audio thread out, and
+  `?mic=plain` or `?mic=music` asks for the microphone with or without the browser's help for
+  speech. This is how the fault in Safari above was found.
 - Not measured: a real microphone, and Safari itself. What a browser and a device do to the
   signal before the page gets it differs; the test hands the page a clean signal.
 

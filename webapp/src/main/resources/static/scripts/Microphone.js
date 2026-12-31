@@ -87,6 +87,7 @@ class Microphone {
     #node = null;
     #watch = null;
     #wake = null;
+    #onPage = false;
 
     /**
      * @param {Object} options
@@ -100,8 +101,24 @@ class Microphone {
      */
     constructor(options, onResult, onEnd = () => {}) {
         this.#options = options;
-        this.#onResult = onResult;
         this.#onEnd = onEnd;
+        // Two switches in the address of the page, for looking into a wrong pitch:
+        // ?trace writes what is heard into the console, ?listen=page keeps the audio thread out.
+        const switches = new URLSearchParams(window.location.search);
+        this.#onPage = switches.get('listen') === 'page';
+        if (switches.has('trace')) {
+            let count = 0;
+            const began = performance.now();
+            this.#onResult = result => {
+                if (count++ % 4 === 0) {
+                    console.log('heard ' + ((performance.now() - began) / 1000).toFixed(2) + ' s: '
+                        + (result.pitch > 0 ? result.pitch.toFixed(1) + ' Hz, sure ' + result.confidence.toFixed(2) : 'no note'));
+                }
+                onResult(result);
+            };
+        } else {
+            this.#onResult = onResult;
+        }
     }
 
     /** How the sound reaches the detector: "thread", "page" or null while not listening. */
@@ -118,20 +135,6 @@ class Microphone {
         if (obstacle) {
             throw Microphone.#error(obstacle);
         }
-        // Made at once, while the press on Start still counts: some browsers let the audio run
-        // only when it was started by the user's own hand.
-        const Context = window.AudioContext || window.webkitAudioContext;
-        let context;
-        try {
-            context = new Context({latencyHint: 'interactive'});
-        } catch (error) {
-            throw Microphone.#error('failed', error);
-        }
-        this.#context = context;
-        if (context.state !== 'running') {
-            // Not awaited: a browser that is not ready yet would let it wait for ever.
-            context.resume().catch(() => {});
-        }
         let stream;
         try {
             stream = await Microphone.#ask();
@@ -139,7 +142,6 @@ class Microphone {
             if (run !== this.#run) {
                 return;
             }
-            this.stop();
             let reason = Microphone.reason(error);
             if (reason === 'none' && await Microphone.#hasMicrophone()) {
                 reason = 'blocked';
@@ -151,7 +153,14 @@ class Microphone {
             return;
         }
         this.#stream = stream;
+        let context;
         try {
+            // Made only now, with the microphone open. Opening the microphone can change the rate
+            // of the sound hardware, and audio that was made before keeps the old rate in Safari:
+            // every note is then heard too high, a C as a C sharp.
+            const Context = window.AudioContext || window.webkitAudioContext;
+            context = new Context({latencyHint: 'interactive'});
+            this.#context = context;
             this.#source = context.createMediaStreamSource(stream);
             if (!await this.#listenInThread(run)) {
                 if (run !== this.#run) {
@@ -163,6 +172,8 @@ class Microphone {
                 return;
             }
             if (context.state !== 'running') {
+                // Not awaited: a browser that wants a tap first would let it wait for ever. The
+                // next tap anywhere on the page wakes it then.
                 context.resume().catch(() => {});
             }
         } catch (error) {
@@ -172,6 +183,13 @@ class Microphone {
             this.stop();
             throw Microphone.#error('failed', error);
         }
+        // For whoever looks into a wrong pitch: the rates and the way the sound takes.
+        const first = stream.getAudioTracks()[0];
+        const settings = first && first.getSettings ? first.getSettings() : {};
+        console.info('Microphone: "' + (first ? first.label : '') + '" at ' + (settings.sampleRate || 'unknown')
+            + ' Hz, ' + (settings.channelCount || 'unknown') + ' channel(s); audio at ' + context.sampleRate
+            + ' Hz; listening in the ' + this.way + '; echoCancellation ' + settings.echoCancellation
+            + ', noiseSuppression ' + settings.noiseSuppression + ', autoGainControl ' + settings.autoGainControl);
         for (const track of stream.getAudioTracks()) {
             track.addEventListener('ended', () => {
                 if (run === this.#run) {
@@ -189,6 +207,7 @@ class Microphone {
             }
         };
         document.addEventListener('visibilitychange', this.#wake);
+        document.addEventListener('pointerdown', this.#wake);
         this.#context.addEventListener('statechange', this.#wake);
     }
 
@@ -199,6 +218,7 @@ class Microphone {
         clearTimeout(this.#watch);
         if (this.#wake) {
             document.removeEventListener('visibilitychange', this.#wake);
+            document.removeEventListener('pointerdown', this.#wake);
             this.#wake = null;
         }
         this.#dropNode();
@@ -216,8 +236,29 @@ class Microphone {
         }
     }
 
+    /**
+     * Whether to ask for the microphone plainly, as the browser gives it.
+     *
+     * Safari and every browser on iPhone and iPad (all of them are Apple's WebKit) must be asked
+     * so. Without its echo cancellation, Safari was seen to hand the page the microphone's sound
+     * played too fast for seconds at a time, when the microphone and the loudspeaker are two
+     * devices: a held C was heard as a C sharp, then it snapped back. With it, Safari ties the two
+     * devices together itself. A third switch in the address of the page overrules this, for
+     * looking into a wrong pitch: ?mic=plain and ?mic=music.
+     */
+    static #plain() {
+        const wish = new URLSearchParams(window.location.search).get('mic');
+        if (wish === 'plain' || wish === 'music') {
+            return wish === 'plain';
+        }
+        return (navigator.vendor || '').indexOf('Apple') > -1;
+    }
+
     /** Asks the browser for the microphone as music needs it, and plainly if it will not have that. */
     static async #ask() {
+        if (Microphone.#plain()) {
+            return await navigator.mediaDevices.getUserMedia({audio: true});
+        }
         try {
             return await navigator.mediaDevices.getUserMedia({
                 audio: {
@@ -265,7 +306,7 @@ class Microphone {
     /** Listens in the audio thread. False if this browser cannot. */
     async #listenInThread(run) {
         const context = this.#context;
-        if (!context.audioWorklet || typeof AudioWorkletNode === 'undefined') {
+        if (this.#onPage || !context.audioWorklet || typeof AudioWorkletNode === 'undefined') {
             return false;
         }
         try {
