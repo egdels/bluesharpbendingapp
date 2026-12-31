@@ -81,6 +81,22 @@ public class TrainingScreenTest {
   }
 
   @Test
+  public void uprightTheTrainingReadsFromTopToBottom() {
+    assertFalse(screen.isBeside());
+  }
+
+  /** On a phone that lies on its side the start would otherwise be below the screen's end. */
+  @Test
+  @Config(sdk = 34, qualifiers = "w800dp-h360dp-land")
+  public void onItsSideTheStartStandsBesideTheNote() {
+    assertTrue(screen.isBeside());
+
+    activity.getWindow().getDecorView().measure(0, 0);
+    idle();
+    assertTrue(screen.startStop().isShown());
+  }
+
+  @Test
   public void openingTheScreenReportsNothing() {
     verify(handler, never()).handleTrainingSelection(anyInt());
     verify(handler, never()).handlePrecisionSelection(anyInt());

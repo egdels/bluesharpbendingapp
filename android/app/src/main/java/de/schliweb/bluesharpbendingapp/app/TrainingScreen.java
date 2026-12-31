@@ -81,14 +81,21 @@ final class TrainingScreen implements TrainingView {
   TrainingScreen(Activity activity, TrainingViewHandler handler) {
     this.activity = activity;
     this.handler = handler;
+    int screen = activity.getResources().getDisplayMetrics().heightPixels;
+    // A phone that lies on its side is low: below the note there is no room for what is set and
+    // for the start, which had to be scrolled to. The two then stand beside the note.
+    boolean flat = isFlat(activity);
     LinearLayout column = Ui.column(activity);
+    LinearLayout beside = flat ? Ui.column(activity) : column;
 
     // The note to play takes a good part of the screen; how far the training is stands below it.
     note = new NoteView(activity, 24, 100, false);
     note.setNote("", activity.getColor(R.color.soft), activity.getColor(R.color.text));
-    int screen = activity.getResources().getDisplayMetrics().heightPixels;
     int height =
-        Math.max(Ui.dp(activity, 180), Math.min(Ui.dp(activity, 320), Math.round(screen * 0.32f)));
+        flat
+            ? Math.max(Ui.dp(activity, 120), Math.round(screen * 0.4f))
+            : Math.max(
+                Ui.dp(activity, 180), Math.min(Ui.dp(activity, 320), Math.round(screen * 0.32f)));
     column.addView(
         note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
 
@@ -124,13 +131,43 @@ final class TrainingScreen implements TrainingView {
         Ui.row(activity, activity.getString(R.string.training_trainings_label), trainings.view));
     settings.addView(
         Ui.row(activity, activity.getString(R.string.training_precision_label), precisions.view));
-    column.addView(settings, Ui.wide(activity, 24));
+    beside.addView(settings, Ui.wide(activity, flat ? 0 : 24));
 
     startStop = Ui.filled(activity, activity.getString(R.string.training_start_button));
     startStop.setOnClickListener(v -> startOrStop());
-    column.addView(startStop, Ui.wide(activity, 24));
+    beside.addView(startStop, Ui.wide(activity, 24));
 
-    root = Ui.page(column);
+    if (flat) {
+      LinearLayout both = new LinearLayout(activity);
+      both.setOrientation(LinearLayout.HORIZONTAL);
+      both.addView(
+          column, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+      LinearLayout.LayoutParams right =
+          new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+      right.setMarginStart(Ui.dp(activity, 24));
+      both.addView(beside, right);
+      int edge = Ui.dp(activity, 16);
+      both.setPadding(edge, edge / 2, edge, edge);
+      root = new ScrollView(activity);
+      root.setFillViewport(true);
+      root.addView(
+          both,
+          new ViewGroup.LayoutParams(
+              ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    } else {
+      root = Ui.page(column);
+    }
+  }
+
+  /** Whether the screen is wider than high and too low for the training from top to bottom. */
+  static boolean isFlat(Activity activity) {
+    android.util.DisplayMetrics screen = activity.getResources().getDisplayMetrics();
+    return screen.widthPixels > screen.heightPixels && screen.heightPixels < Ui.dp(activity, 520);
+  }
+
+  /** Whether what is set stands beside the note; for tests. */
+  boolean isBeside() {
+    return startStop.getParent() != note.getParent();
   }
 
   /** The start button; for tests. */
