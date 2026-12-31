@@ -4,7 +4,7 @@ This document describes the structured logging approach implemented in the Blues
 
 ## Overview
 
-Structured logging is a logging approach that treats log entries as structured data rather than plain text. This makes logs more machine-readable and easier to search, filter, and analyze. In BluesHarpBendingApp, we've implemented structured logging using SLF4J, Logback, and the logstash-logback-encoder library.
+Structured logging is a logging approach that treats log entries as structured data rather than plain text. This makes logs more machine-readable and easier to search, filter, and analyze. In BluesHarpBendingApp it is built on SLF4J where that is on the classpath (the web app); the Android app and the desktop app carry no logging library and write the same context in front of the message through `java.util.logging`. The JSON output described below applies only where an SLF4J backend is configured for it.
 
 ## Benefits of Structured Logging
 
@@ -17,24 +17,16 @@ Structured logging is a logging approach that treats log entries as structured d
 
 ### Dependencies
 
-The structured logging implementation uses the following dependencies:
-
-- SLF4J API: The logging facade used throughout the application
-- Logback: The SLF4J implementation
-- Logstash Logback Encoder: For JSON-formatted logs
+The shared code logs through the SLF4J API where it is on the classpath, as in the web app. The
+Android app and the desktop app carry no logging library: there `LoggingUtils` and
+`LoggingContext` write through `java.util.logging`, and the context is put in front of the message
+instead of being written as fields (see [logging.md](logging.md)).
 
 ### Configuration
 
-Two Logback configuration files are provided:
-
-1. `logback-dev.xml`: Used in development environments
-   - Outputs JSON-formatted logs to the console
-   - Includes a commented-out pattern-based appender for developers who prefer traditional logs
-
-2. `logback-prod.xml`: Used in production environments
-   - Outputs JSON-formatted logs to a file
-   - Implements log rotation with a max file size of 5MB and keeps 7 days of history
-   - Includes a commented-out traditional log appender for backward compatibility
+The desktop app's `Launcher` writes the log to a few files of limited size in the log directory of
+the system. Started with `--logging.profile=PROD`, as the packages are, it logs from INFO on;
+without it everything, to the console as well. The web app is configured by Spring Boot.
 
 ### LoggingContext Utility
 

@@ -6,7 +6,7 @@ This document provides guidelines for logging in the Bluesharp Bending App proje
 
 The project uses SLF4J (Simple Logging Facade for Java) as the logging API, which allows for flexibility in the underlying logging implementation.
 
-The Android app carries no logging library. Where SLF4J is not on the classpath, `LoggingUtils` and `LoggingContext` write through `java.util.logging` instead (`JulLogBackend`), which ends in Logcat under the tag `LetsBend`; the component set with `LoggingContext.setComponent` is put in front of the message.
+The Android app and the desktop app carry no logging library. Where SLF4J is not on the classpath, `LoggingUtils` and `LoggingContext` write through `java.util.logging` instead (`JulLogBackend`), which ends in Logcat under the tag `LetsBend` on Android and in the log files the desktop app's `Launcher` sets up (see [desktop-ui.md](desktop-ui.md)); the component set with `LoggingContext.setComponent` is put in front of the message.
 
 Two main utility classes are provided to facilitate logging:
 

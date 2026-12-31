@@ -40,11 +40,10 @@ This document provides comprehensive guidelines for developers contributing to t
     2. Third-party library imports
     3. Project-specific imports
 
-### XML/FXML Style
+### XML Style
 
-- Use 2 spaces for indentation in XML/FXML files.
+- Use 2 spaces for indentation in XML files.
 - Keep attributes on separate lines if there are more than 3 attributes.
-- Use descriptive `fx:id` values that match their purpose.
 
 ### CSS Style
 
@@ -121,10 +120,9 @@ Follow this package structure within each module:
 
 ### Resource Organization
 
-- Place FXML files in `/resources/fxml/`
-- Place CSS files in `/resources/styles/`
+- The desktop interface is built in code (see [desktop-ui.md](desktop-ui.md)); its style sheets lie beside its classes in `/resources/de/schliweb/bluesharpbendingapp/app/`
 - Place images in `/resources/images/`
-- Place configuration files in `/resources/config/`
+- Place the texts of the interface in `/resources/i18n/`
 
 ## Development Workflow
 
@@ -208,7 +206,7 @@ void detectPitch_withValidAudioData_returnsCorrectFrequency() {
 ### UI Testing
 
 - Test UI components for correct rendering and behavior.
-- Use TestFX for JavaFX UI testing.
+- Test the JavaFX screens in memory, without a window and without the mouse (see [desktop-ui.md](desktop-ui.md)).
 - Test user workflows and interactions.
 - Verify UI responsiveness and performance.
 

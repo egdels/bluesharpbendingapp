@@ -67,7 +67,7 @@ The project is divided into several subprojects to keep development modular and 
 - Microphone data is not persisted; instead, the following is computed in real-time:
   - Frequency,
   - Volume.
-- User interfaces are implemented using JavaFX, providing a modern, platform-independent GUI framework.
+- The interface is one JavaFX window, built in code from plain JavaFX parts, with no further libraries (see [docs/desktop-ui.md](docs/desktop-ui.md)).
 
 ### 3. **Android** ([android](android))
 
