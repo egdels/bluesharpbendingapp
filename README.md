@@ -92,17 +92,16 @@ The project is divided into several subprojects to keep development modular and 
 - A JavaScript package published on [npm](https://www.npmjs.com/package/bluesharp-pitch-detection) as `bluesharp-pitch-detection`.
 - Provides high-accuracy pitch detection algorithms for musical applications, with a focus on harmonica and other instruments.
 - Key features:
-    - Multiple pitch detection algorithms:
-        - **YIN**: Excellent for vocal and monophonic instrument detection
-        - **MPM**: Modified Phase Matching for improved accuracy
-        - **FFT**: Fast Fourier Transform-based detection
-        - **Hybrid**: Combines multiple algorithms for optimal results
+    - The three pitch detectors of the apps:
+        - **MPM**: the McLeod Pitch Method, the fastest
+        - **YIN**: as sure, and names fewer notes while a note fades
+        - **Hybrid**: asks both and names a note only when they agree
     - Chord detection capabilities
     - Note utilities for frequency-to-note conversion
     - Web Audio API integration with AudioWorklet support
     - Optimized for real-time applications
 - Used by the web version of the application and can be integrated into other web-based music applications.
-- Automatically published to npm after successful releases via GitHub Actions workflow.
+- Published to npm by hand, with the GitHub Actions workflow "Publish NPM Package"; a release of the apps does not publish it.
 
 **Live Demos & Example Usage:**  
 Try the pitch detection algorithms directly in your browser:

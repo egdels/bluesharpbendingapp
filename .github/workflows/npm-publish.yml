@@ -1,6 +1,6 @@
 name: Publish NPM Package
 
-# Trigger on manual dispatch or after a successful release
+# Published by hand only: a release of the apps does not publish the package.
 on:
   # Manual trigger with optional version input
   workflow_dispatch:
@@ -15,50 +15,18 @@ on:
         type: boolean
         default: false
 
-  # Auto-trigger after jpackage workflow completes successfully
-  workflow_run:
-    workflows: ["Build & Release with jpackage"]
-    types:
-      - completed
-
 # Ensure only one publish runs at a time
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
-  # Check if workflow_run completed successfully (only needed for auto-trigger)
-  check-trigger:
-    if: github.event_name == 'workflow_run'
-    runs-on: ubuntu-latest
-    outputs:
-      should-publish: ${{ steps.check.outputs.should-publish }}
-    steps:
-      - name: Check if jpackage workflow succeeded
-        id: check
-        run: |
-          if [[ "${{ github.event.workflow_run.conclusion }}" == "success" ]]; then
-            echo "should-publish=true" >> $GITHUB_OUTPUT
-            echo "✅ jpackage workflow succeeded - will publish"
-          else
-            echo "should-publish=false" >> $GITHUB_OUTPUT
-            echo "❌ jpackage workflow failed - skipping publish"
-          fi
-
   publish:
-    needs: check-trigger
-    # Run on manual trigger OR on successful jpackage workflow.
-    # On a manual trigger check-trigger is skipped, and a job that needs a skipped job is skipped
-    # too unless its condition names a status function: hence !cancelled().
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check-trigger.outputs.should-publish == 'true') }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          # Fetch full history for proper version detection
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -89,43 +57,14 @@ jobs:
           node --test webapp/src/test/javascript/detectors.test.mjs webapp/src/test/javascript/package.test.mjs
           echo "✅ Tests passed"
 
-      - name: Determine and Sync Version
+      - name: Determine Version
         id: version-sync
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          # Case 1: Triggered by a successful jpackage release workflow
-          if [[ "${{ github.event_name }}" == "workflow_run" ]]; then
-            echo "🔄 Syncing version from Git tag..."
-            # For tag-based workflows, we need to find the tag that triggered the workflow
-            # First, get all tags that point to the head_sha
-            git fetch --tags
-            TAG_REF=$(git tag --points-at ${{ github.event.workflow_run.head_sha }} | grep "^v" | head -n 1)
-
-            if [[ -z "$TAG_REF" ]]; then
-              echo "⚠️ No version tag found for commit ${{ github.event.workflow_run.head_sha }}"
-              echo "ℹ️ Using existing version from package.json."
-              VERSION_FROM_TAG=$(node -p "require('./package.json').version")
-            else
-              echo "✅ Found tag: $TAG_REF"
-              # Extract version from tag (remove 'v' prefix)
-              VERSION_FROM_TAG="${TAG_REF#v}"
-            fi
-            VERSION_FROM_PACKAGE=$(node -p "require('./package.json').version")
-
-            if [[ "$VERSION_FROM_TAG" != "$VERSION_FROM_PACKAGE" ]]; then
-              echo "⚠️ Version mismatch! Git tag is '$VERSION_FROM_TAG', but package.json has '$VERSION_FROM_PACKAGE'."
-              echo "🔧 Updating package.json to version '$VERSION_FROM_TAG' to match the release tag."
-              npm version "$VERSION_FROM_TAG" --no-git-tag-version
-            else
-              echo "✅ Version is in sync with Git tag ($VERSION_FROM_TAG)."
-            fi
-
-          # Case 2: Triggered manually with a specific version
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.version }}" != "" ]]; then
-            INPUT_VERSION="${{ github.event.inputs.version }}"
+          if [[ -n "$INPUT_VERSION" ]]; then
             echo "🔄 Updating version to '${INPUT_VERSION}' from manual input."
             npm version "$INPUT_VERSION" --no-git-tag-version
-
-          # Case 3: Triggered manually without a specific version
           else
             echo "ℹ️ Using existing version from package.json."
           fi
