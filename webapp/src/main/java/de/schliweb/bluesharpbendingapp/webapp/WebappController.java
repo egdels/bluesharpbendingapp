@@ -233,7 +233,7 @@ public class WebappController {
 
     Object selectedAlgorithm = session.getAttribute("selectedAlgorithm");
     if (selectedAlgorithm == null) {
-      selectedAlgorithm = "YIN";
+      selectedAlgorithm = "MPM";
     }
     modelAndView.addObject("selectedAlgorithm", selectedAlgorithm);
 
@@ -324,7 +324,7 @@ public class WebappController {
 
     Object selectedAlgorithm = session.getAttribute("selectedAlgorithm");
     if (selectedAlgorithm == null) {
-      selectedAlgorithm = "YIN";
+      selectedAlgorithm = "MPM";
     }
     modelAndView.addObject("selectedAlgorithm", selectedAlgorithm);
 

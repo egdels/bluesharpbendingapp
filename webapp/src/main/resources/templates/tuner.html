@@ -114,6 +114,7 @@
     import YINPitchDetector from './scripts/YINPitchDetector.js';
     import MPMPitchDetector from './scripts/MPMPitchDetector.js';
     import HybridPitchDetector from './scripts/HybridPitchDetector.js';
+    import PitchListener from './scripts/PitchListener.js';
     import NoteLookup from './scripts/NoteLookup.js';
     import NoteUtils from './scripts/NoteUtils.js';
 
@@ -216,7 +217,10 @@
             try {
                 // Request microphone access with error handling
                 try {
-                    mediaStream = await navigator.mediaDevices.getUserMedia({audio: true});
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        // The browser's help for speech harms music: it takes a held note for noise.
+                        audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}
+                    });
                 } catch (micError) {
                     handleError(new Error(`Microphone access denied: ${micError.message}`));
                     return;
@@ -267,21 +271,15 @@
 
                 // Helper function to initialize ScriptProcessor
                 function initializeScriptProcessor() {
-                    processingNode = audioContext.createScriptProcessor(8192, 1, 1);
+                    // Small pieces, which the listener puts together into overlapping frames.
+                    processingNode = audioContext.createScriptProcessor(1024, 1, 1);
+                    const listener = new PitchListener({
+                        sampleRate: audioContext.sampleRate,
+                        algorithm: algorithm
+                    }, processAudioResult);
 
                     processingNode.onaudioprocess = (e) => {
-                        const audioData = e.inputBuffer.getChannelData(0);
-                        let result;
-                        if(algorithm === 'YIN') {
-                            result = YINPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        else if(algorithm === 'MPM') {
-                            result = MPMPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        else if(algorithm === 'HYBRID') {
-                            result = HybridPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        processAudioResult(result);
+                        listener.push(e.inputBuffer.getChannelData(0));
                     };
                 }
 
@@ -298,7 +296,7 @@
         });
 
         function processAudioResult(result) {
-            if (result.pitch && result.confidence >= confidence) {
+            if (result.pitch > 0 && result.confidence >= confidence) {
                 const pitch = result.pitch;
                 const noteName = NoteLookup.getNoteName(pitch);
 
@@ -313,9 +311,6 @@
 
                     // Update tuning meter
                     updateTuningMeter(cents);
-
-                    // Update result div for debugging
-                    resultDiv.innerHTML = `Note: ${noteName}, Frequency: ${Math.round(pitch)} Hz, Cents: ${Math.round(cents)}, Confidence: ${result.confidence}`;
                 }
             }
         }
@@ -412,7 +407,6 @@
             meterNeedle.style.left = "50%";
             meterNeedle.style.backgroundColor = "gray";
 
-            resultDiv.innerHTML = "Tuning stopped.";
             document.getElementById('start').disabled = false;
             document.getElementById('stop').disabled = true;
         });

@@ -126,6 +126,7 @@
     import YINPitchDetector from './scripts/YINPitchDetector.js';
     import MPMPitchDetector from './scripts/MPMPitchDetector.js';
     import HybridPitchDetector from './scripts/HybridPitchDetector.js';
+    import PitchListener from './scripts/PitchListener.js';
     import NoteLookup from './scripts/NoteLookup.js';
     import NoteUtils from './scripts/NoteUtils.js';
 
@@ -318,12 +319,9 @@
                     span.parentElement.parentElement.setAttribute('cents-border-text', 'Cents:' +  formattedCents);
                 }
 
-                // Define the limits for calculation
-                const minCents = -50; // Top (upper boundary)
-                const maxCents = 50;  // Bottom (lower boundary)
-
-                // Normalize the value from -50 to 50 into a range between 0 and 1
-                const normalized = (centsValue - minCents) / (maxCents - minCents);
+                // A note that is too high has its line above the middle: 50 cents above the note is
+                // the upper edge (0), 50 cents below it the lower edge (1).
+                const normalized = Math.max(0, Math.min(1, (50 - centsValue) / 100));
 
                 // Interpolate color from green (center) to red (top and bottom)
                 const red = Math.abs(2 * normalized - 1) * 255; // Red intensity increases away from the center
@@ -461,7 +459,10 @@
             try {
                 // Request microphone access with error handling
                 try {
-                    mediaStream = await navigator.mediaDevices.getUserMedia({audio: true});
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        // The browser's help for speech harms music: it takes a held note for noise.
+                        audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}
+                    });
                 } catch (micError) {
                     handleError(new Error(`Microphone access denied: ${micError.message}`));
                     return;
@@ -487,7 +488,9 @@
                             numberOfOutputs: 1,
                             processorOptions: {
                                 sampleRate: audioContext.sampleRate,
-                                algorithm: algorithm
+                                algorithm: algorithm,
+                                minFrequency: harmonicaMinFrequency,
+                                maxFrequency: harmonicaMaxFrequency
                             },
                         });
 
@@ -512,21 +515,17 @@
 
                 // Helper function to initialize ScriptProcessor
                 function initializeScriptProcessor() {
-                    processingNode = audioContext.createScriptProcessor(8192, 1, 1);
+                    // Small pieces, which the listener puts together into overlapping frames.
+                    processingNode = audioContext.createScriptProcessor(1024, 1, 1);
+                    const listener = new PitchListener({
+                        sampleRate: audioContext.sampleRate,
+                        algorithm: algorithm,
+                        minFrequency: harmonicaMinFrequency,
+                        maxFrequency: harmonicaMaxFrequency
+                    }, processAudioResult);
 
                     processingNode.onaudioprocess = (e) => {
-                        const audioData = e.inputBuffer.getChannelData(0);
-                        let result;
-                        if(algorithm === 'YIN') {
-                            result = YINPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        else if(algorithm === 'MPM') {
-                            result = MPMPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        else if(algorithm === 'HYBRID') {
-                            result = HybridPitchDetector.detectPitch(audioData, audioContext.sampleRate);
-                        }
-                        processAudioResult(result);
+                        listener.push(e.inputBuffer.getChannelData(0));
                     };
                 }
 
@@ -550,21 +549,15 @@
          * @return {void} The function does not return a value.
          */
         function processAudioResult(result) {
-            if (result.pitch) {
-                const noteName = NoteLookup.getNoteName(result.pitch);
-                if (noteName) {
-                    const noteFrequency = NoteLookup.getFrequency(noteName);
-                    const cents = NoteUtils.getCents(noteFrequency, result.pitch);
-                    const data = {
-                        noteName: noteName,
-                        cents: cents,
-                        confidence: result.confidence,
-                    };
-
-                    resultDiv.innerHTML = `noteName: ${noteName}, cents: ${cents}, confidence: ${result.confidence}`;
-                    handleChange(data, confidence);
-                }
+            const noteName = result.pitch > 0 ? NoteLookup.getNoteName(result.pitch) : null;
+            if (!noteName) {
+                // No note sounds: the last one must not stay lit.
+                handleChange({noteName: null, cents: 0, confidence: 0}, confidence);
+                return;
             }
+            // Above zero: higher than the note.
+            const cents = NoteUtils.getCents(result.pitch, NoteLookup.getFrequency(noteName));
+            handleChange({noteName: noteName, cents: cents, confidence: result.confidence}, confidence);
         }
 
         /**
@@ -634,7 +627,8 @@
                 audioContext.close();
             }
 
-            resultDiv.innerHTML = "Streaming stopped.";
+            // Nothing sounds any more.
+            handleChange({noteName: null, cents: 0, confidence: 0}, confidence);
             document.getElementById('start').disabled = false;
             document.getElementById('stop').disabled = true;
         });
