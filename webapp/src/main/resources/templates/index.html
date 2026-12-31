@@ -31,9 +31,67 @@
 <header th:replace="~{fragments/general :: header}"></header>
 
 <main>
-    <div class="container">
-        <div data-th-utext="#{index.content}"></div>
-    </div>
+    <section class="hero">
+        <div class="container hero-parts">
+            <div class="hero-words">
+                <h1 data-th-text="#{home.claim}"></h1>
+                <p class="lead" data-th-text="#{home.lead}"></p>
+                <p class="actions">
+                    <a class="button filled" data-th-text="#{home.try}" href="/letsbend.html"></a>
+                    <a class="button" data-th-text="#{home.get}" href="#get"></a>
+                </p>
+            </div>
+            <picture class="hero-picture">
+                <source media="(prefers-color-scheme: dark)" srcset="/images/app-dark.png">
+                <img height="680" src="/images/app-light.png" th:alt="#{home.picture}" width="980">
+            </picture>
+        </div>
+    </section>
+
+    <section class="container">
+        <ul class="features">
+            <li><h2 data-th-text="#{home.see.title}"></h2><p data-th-text="#{home.see.text}"></p></li>
+            <li><h2 data-th-text="#{home.harps.title}"></h2><p data-th-text="#{home.harps.text}"></p></li>
+            <li><h2 data-th-text="#{home.training.title}"></h2><p data-th-text="#{home.training.text}"></p></li>
+            <li><h2 data-th-text="#{home.private.title}"></h2><p data-th-text="#{home.private.text}"></p></li>
+        </ul>
+    </section>
+
+    <section class="container" id="get">
+        <h2 class="section-title" data-th-text="#{home.get.title}"></h2>
+        <ul class="cards">
+            <li class="card">
+                <h3>Android</h3>
+                <p data-th-text="#{home.android.text}"></p>
+                <p class="links">
+                    <a href="https://play.google.com/store/apps/details?id=de.schliweb.bluesharpbendingapp">Google Play</a>
+                    <a href="https://f-droid.org/packages/de.schliweb.bluesharpbendingapp/">F-Droid</a>
+                    <a href="https://www.amazon.de/Christian-Kierdorf-Lets-Bend/dp/B0C96X2KRG">Amazon</a>
+                </p>
+            </li>
+            <li class="card">
+                <h3>Windows · macOS · Linux</h3>
+                <p data-th-text="#{home.desktop.text}"></p>
+                <p class="links"><a data-th-text="#{menu.Download}" href="/download.html"></a></p>
+            </li>
+            <li class="card">
+                <h3 data-th-text="#{home.web.title}"></h3>
+                <p data-th-text="#{home.web.text}"></p>
+                <p class="links"><a data-th-text="#{home.try}" href="/letsbend.html"></a></p>
+            </li>
+        </ul>
+        <p class="muted"><span data-th-text="#{home.more}"></span>
+            <a data-th-text="#{menu.Guide}" href="/doc.html"></a> ·
+            <a data-th-text="#{footer.source}" href="https://github.com/egdels/bluesharpbendingapp"></a></p>
+    </section>
+
+    <section class="container">
+        <h2 class="section-title" data-th-text="#{home.video.title}"></h2>
+        <video class="video" controls preload="metadata">
+            <source src="/videos/android_3.4.0.mp4" type="video/mp4">
+        </video>
+        <p class="muted" data-th-text="#{home.video.note}"></p>
+    </section>
 </main>
 
 <footer th:replace="~{fragments/general :: footer}"></footer>
