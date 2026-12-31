@@ -112,6 +112,15 @@ Try the pitch detection algorithms directly in your browser:
 
 ---
 
+## The Help
+
+The help of the app is written once, in the folder [help](help): `HELP.md` in English and
+`HELP.<language>.md` for the other languages. The desktop app, the Android app and the website
+take these files when they are built and show them with their own parts, so there is no second
+copy to keep in step. See [docs/help.md](docs/help.md).
+
+---
+
 ## Build Instructions
 
 The build process for the desktop variants no longer requires platform-specific Maven projects or `jpackage` configurations. Instead, Gradle is now used to provide a unified and simplified build configuration for all platforms.
