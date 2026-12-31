@@ -238,6 +238,15 @@ final class Ui {
     return bar;
   }
 
+  /**
+   * Whether the screen is wider than high and low, as a phone that lies on its side: there is
+   * little height then, and the screens spend it differently.
+   */
+  static boolean isFlat(Context context) {
+    android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
+    return screen.widthPixels > screen.heightPixels && screen.heightPixels < dp(context, 520);
+  }
+
   static LinearLayout.LayoutParams wide() {
     return new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

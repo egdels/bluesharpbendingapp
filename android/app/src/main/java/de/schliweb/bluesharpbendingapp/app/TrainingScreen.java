@@ -84,7 +84,7 @@ final class TrainingScreen implements TrainingView {
     int screen = activity.getResources().getDisplayMetrics().heightPixels;
     // A phone that lies on its side is low: below the note there is no room for what is set and
     // for the start, which had to be scrolled to. The two then stand beside the note.
-    boolean flat = isFlat(activity);
+    boolean flat = Ui.isFlat(activity);
     LinearLayout column = Ui.column(activity);
     LinearLayout beside = flat ? Ui.column(activity) : column;
 
@@ -157,12 +157,6 @@ final class TrainingScreen implements TrainingView {
     } else {
       root = Ui.page(column);
     }
-  }
-
-  /** Whether the screen is wider than high and too low for the training from top to bottom. */
-  static boolean isFlat(Activity activity) {
-    android.util.DisplayMetrics screen = activity.getResources().getDisplayMetrics();
-    return screen.widthPixels > screen.heightPixels && screen.heightPixels < Ui.dp(activity, 520);
   }
 
   /** Whether what is set stands beside the note; for tests. */

@@ -178,8 +178,10 @@ public final class MainActivity extends Activity implements MainWindow {
     top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
-    top.setMinimumHeight(Ui.dp(this, 56));
+    // On a low screen the top line is as low as its buttons.
+    int above = Ui.isFlat(this) ? 0 : Ui.dp(this, 4);
+    top.setPadding(Ui.dp(this, 16), above, Ui.dp(this, 12), above);
+    top.setMinimumHeight(Ui.dp(this, Ui.isFlat(this) ? 48 : 56));
     back = Ui.round(this, R.drawable.ic_back, getString(R.string.action_back));
     back.setOnClickListener(v -> show(Page.HARP));
     LinearLayout.LayoutParams backAt =
@@ -189,6 +191,7 @@ public final class MainActivity extends Activity implements MainWindow {
     title = Ui.text(this, "", false);
     title.setTextSize(20);
     title.setSingleLine();
+    title.setEllipsize(android.text.TextUtils.TruncateAt.END);
     title.setAccessibilityHeading(true);
     top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
     ImageButton more = Ui.round(this, R.drawable.ic_more, getString(R.string.action_menu));
@@ -289,6 +292,11 @@ public final class MainActivity extends Activity implements MainWindow {
   }
 
   /** The screen that is shown. */
+  /** What is written in the top line; for tests. */
+  CharSequence titleLine() {
+    return title.getText();
+  }
+
   Page page() {
     return page;
   }
@@ -340,7 +348,20 @@ public final class MainActivity extends Activity implements MainWindow {
 
     switch (next) {
       case HARP -> {
-        HarpScreen screen = new HarpScreen(this, this::toggleTopLine);
+        // On a low screen the harp's line (tuning, key, what is played) is written into the top
+        // line, beside the name of the app.
+        HarpScreen screen =
+            new HarpScreen(
+                this,
+                this::toggleTopLine,
+                line -> {
+                  if (page == Page.HARP) {
+                    title.setText(
+                        line.length() == 0
+                            ? getString(Page.HARP.title)
+                            : getString(Page.HARP.title) + "   " + line);
+                  }
+                });
         harp = screen;
         content.addView(screen.root);
         graph.harp().initNotes();

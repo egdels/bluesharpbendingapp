@@ -53,6 +53,18 @@ final class HarpScreen implements HarpView {
 
   private final Activity activity;
   private final NoteView[][] notes = new NoteView[CHANNELS][HIGHEST_NOTE - LOWEST_NOTE + 1];
+
+  /**
+   * The rows of notes, from the highest to the lowest; the row of the channels is not among them.
+   */
+  private final LinearLayout[] rows = new LinearLayout[HIGHEST_NOTE - LOWEST_NOTE + 1];
+
+  /** Whether the screen is low, as a phone that lies on its side. */
+  private final boolean flat;
+
+  /** Who shows the line above the harp instead of this screen, or null. */
+  private final java.util.function.Consumer<CharSequence> infoElsewhere;
+
   private final TextView info;
   private final NoteView large;
 
@@ -67,7 +79,24 @@ final class HarpScreen implements HarpView {
    * @param onEmptyTouched what a touch beside the notes does
    */
   HarpScreen(Activity activity, Runnable onEmptyTouched) {
+    this(activity, onEmptyTouched, null);
+  }
+
+  /**
+   * Builds the screen.
+   *
+   * @param activity the activity that shows it
+   * @param onEmptyTouched what a touch beside the notes does
+   * @param infoElsewhere on a low screen, who shows the line that otherwise stands above the harp
+   *     (the window writes it into its top line, which saves a line of height); null if nobody
+   */
+  HarpScreen(
+      Activity activity,
+      Runnable onEmptyTouched,
+      java.util.function.Consumer<CharSequence> infoElsewhere) {
     this.activity = activity;
+    this.flat = Ui.isFlat(activity);
+    this.infoElsewhere = flat ? infoElsewhere : null;
     root = new FrameLayout(activity);
 
     LinearLayout column = Ui.column(activity);
@@ -79,6 +108,10 @@ final class HarpScreen implements HarpView {
     info.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     info.setPadding(0, Ui.dp(activity, 4), 0, Ui.dp(activity, 8));
     column.addView(info, Ui.wide());
+    if (this.infoElsewhere != null) {
+      info.setVisibility(View.GONE);
+      column.setPadding(edge, edge / 2, edge, edge);
+    }
 
     int gap = Ui.dp(activity, 2);
     // From the highest row to the lowest: blow bends and overblows, the blown note, the channel,
@@ -88,6 +121,9 @@ final class HarpScreen implements HarpView {
       int noteOfRow = note > 1 ? note - 1 : note;
       LinearLayout row = new LinearLayout(activity);
       row.setOrientation(LinearLayout.HORIZONTAL);
+      if (!isLabels) {
+        rows[noteOfRow - LOWEST_NOTE] = row;
+      }
       for (int channel = 1; channel <= CHANNELS; channel++) {
         NoteView cell = new NoteView(activity, 16, 14, false);
         if (isLabels) {
@@ -121,6 +157,11 @@ final class HarpScreen implements HarpView {
   private static FrameLayout.LayoutParams match() {
     return new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+  }
+
+  /** Whether the row of a note takes room; for tests. */
+  boolean rowIsShown(int note) {
+    return rows[note - LOWEST_NOTE].getVisibility() == View.VISIBLE;
   }
 
   /** The view of a note, or null if the harp has no such place. */
@@ -177,6 +218,15 @@ final class HarpScreen implements HarpView {
             }
             cell.setNote(container.getNoteName(), activity.getColor(color), ink);
             cell.setVisibility(View.VISIBLE);
+          }
+          // On a low screen a row no note of this harp stands in takes no height, so that the
+          // others are higher.
+          for (int row = 0; row < rows.length; row++) {
+            boolean used = false;
+            for (NoteView[] ofChannel : notes) {
+              used |= ofChannel[row].getVisibility() == View.VISIBLE;
+            }
+            rows[row].setVisibility(flat && !used ? View.GONE : View.VISIBLE);
           }
         });
   }
@@ -245,5 +295,8 @@ final class HarpScreen implements HarpView {
 
   private void showInfo() {
     info.setText(technique.isEmpty() ? keyInfo : keyInfo + " · " + technique);
+    if (infoElsewhere != null) {
+      infoElsewhere.accept(info.getText());
+    }
   }
 }

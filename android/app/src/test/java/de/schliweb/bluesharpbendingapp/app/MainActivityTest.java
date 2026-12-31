@@ -85,6 +85,34 @@ public class MainActivityTest {
   }
 
   @Test
+  public void uprightEveryRowOfTheHarpTakesRoom() {
+    HarpScreen harp = start().get().harpScreen();
+
+    // Also the rows no note of a Richter harp in C stands in: upright there is height enough.
+    for (int note = -3; note <= 4; note++) {
+      assertTrue("row " + note, harp.rowIsShown(note));
+    }
+  }
+
+  /** A phone on its side is low: rows without a note give their height to the others. */
+  @Test
+  @Config(sdk = 34, qualifiers = "w800dp-h360dp-land")
+  public void onItsSideARowWithoutANoteTakesNoRoom() {
+    MainActivity activity = start().get();
+    HarpScreen harp = activity.harpScreen();
+
+    assertTrue(harp.rowIsShown(0));
+    assertTrue(harp.rowIsShown(1));
+    int shown = 0;
+    for (int note = -3; note <= 4; note++) {
+      shown += harp.rowIsShown(note) ? 1 : 0;
+    }
+    assertTrue("rows shown: " + shown, shown < 8);
+    // The harp's line stands in the top line, beside the name of the app.
+    assertTrue(activity.titleLine().toString().contains("Richter"));
+  }
+
+  @Test
   public void theHarpShowsTheNotesOfTheStoredHarp() {
     MainActivity activity = start().get();
     HarpScreen harp = activity.harpScreen();
