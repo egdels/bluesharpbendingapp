@@ -177,7 +177,7 @@ class AppWindowTest {
 
   /** Whether a line of the favourites lies in what the list shows, not below its edge. */
   private boolean isSeen(String id) {
-    Button name = app.find(id);
+    javafx.scene.Node name = app.find(id);
     VBox rows = app.find("favorites-rows");
     return Fx.call(
         () -> {
@@ -189,6 +189,15 @@ class AppWindowTest {
               && seen.getMinY() <= line.getMinY() + 0.5
               && seen.getMaxY() >= line.getMaxY() - 0.5;
         });
+  }
+
+  @Test
+  void theWordsOfAnEmptyListAreSeenInFull() {
+    Fx.run(() -> app.window.favorites().manage());
+    Fx.settle();
+
+    // They are broken into two lines, and the list is as high as both.
+    assertTrue(isSeen("favorites-empty"));
   }
 
   @Test

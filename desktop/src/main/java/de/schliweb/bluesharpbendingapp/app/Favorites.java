@@ -167,8 +167,15 @@ final class Favorites {
     ScrollPane scroll =
         new ScrollPane(rows) {
           @Override
+          public javafx.geometry.Orientation getContentBias() {
+            // The height follows from the width: a line of words that is broken is higher.
+            return javafx.geometry.Orientation.HORIZONTAL;
+          }
+
+          @Override
           protected double computePrefHeight(double width) {
-            double lines = rows.prefHeight(width) + snappedTopInset() + snappedBottomInset() + 2;
+            double inside = width < 0 ? -1 : width - snappedLeftInset() - snappedRightInset() - 2;
+            double lines = rows.prefHeight(inside) + snappedTopInset() + snappedBottomInset() + 2;
             return Math.min(MAX_HEIGHT, Math.ceil(lines));
           }
         };
