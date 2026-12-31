@@ -26,10 +26,17 @@ package de.schliweb.bluesharpbendingapp.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.net.Uri;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.LeadingMarginSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -38,6 +45,7 @@ import android.widget.TextView;
 import de.schliweb.bluesharpbendingapp.R;
 import de.schliweb.bluesharpbendingapp.utils.LicenseTexts;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -47,7 +55,8 @@ import java.util.Arrays;
 /** About the app: its name and version, the user guide and the licences it has to show. */
 final class AboutScreen {
 
-  private static final String USER_GUIDE = "https://letsbend.de/doc.html";
+  /** Where the help files are among the assets. */
+  static final String HELP = "help";
 
   /** What the app does with the microphone and with data: nothing leaves the device. */
   static final String PRIVACY_POLICY =
@@ -83,7 +92,7 @@ final class AboutScreen {
     card.addView(version, Ui.wide(activity, 4));
 
     Button guide = Ui.quiet(activity, activity.getString(R.string.about_user_guide));
-    guide.setOnClickListener(v -> open(activity, USER_GUIDE));
+    guide.setOnClickListener(v -> showHelp());
     card.addView(guide, Ui.wide(activity, 16));
     privacy = Ui.quiet(activity, activity.getString(R.string.about_privacy_policy));
     privacy.setOnClickListener(v -> open(activity, PRIVACY_POLICY));
@@ -130,6 +139,93 @@ final class AboutScreen {
     return LicenseTexts.title(fileName);
   }
 
+  /** Reads a text among the assets; null if it is not there. */
+  static String asset(Context context, String path) {
+    try (InputStream in = context.getAssets().open(path)) {
+      ByteArrayOutputStream all = new ByteArrayOutputStream();
+      byte[] part = new byte[8192];
+      int count;
+      while ((count = in.read(part)) > 0) {
+        all.write(part, 0, count);
+      }
+      return new String(all.toByteArray(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      return null;
+    }
+  }
+
+  /**
+   * Reads the help in a language, or in English if there is none in it; null if the app carries no
+   * help at all.
+   */
+  static Manual manual(Context context, String language) {
+    for (String file : Manual.files(language)) {
+      String text = asset(context, HELP + "/" + file);
+      if (text != null) {
+        return Manual.read(text, context.getString(R.string.about_user_guide));
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The help as one text: headings in the brand colour, list items behind a dot, strong words bold.
+   */
+  static CharSequence words(Context context, Manual manual) {
+    SpannableStringBuilder out = new SpannableStringBuilder();
+    int indent = Ui.dp(context, 14);
+    for (Manual.Block block : manual.blocks()) {
+      if (out.length() > 0) {
+        out.append(block.kind() == Manual.Kind.HEADING ? "\n\n" : "\n");
+      }
+      int start = out.length();
+      if (block.kind() == Manual.Kind.ITEM) {
+        out.append("\u2022 ");
+      }
+      for (Manual.Words part : block.words()) {
+        int from = out.length();
+        out.append(part.text());
+        if (part.strong()) {
+          out.setSpan(new StyleSpan(Typeface.BOLD), from, out.length(), 0);
+        }
+      }
+      if (block.kind() == Manual.Kind.HEADING) {
+        out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(), 0);
+        out.setSpan(
+            new ForegroundColorSpan(context.getColor(R.color.brand)), start, out.length(), 0);
+        out.setSpan(new RelativeSizeSpan(1.1f), start, out.length(), 0);
+      } else if (block.kind() == Manual.Kind.ITEM) {
+        out.setSpan(new LeadingMarginSpan.Standard(0, indent), start, out.length(), 0);
+      }
+      out.append("\n");
+    }
+    return out;
+  }
+
+  /** Shows the help, in the language of the device if it is written in it. */
+  void showHelp() {
+    String language = activity.getResources().getConfiguration().getLocales().get(0).getLanguage();
+    Manual manual = manual(activity, language);
+    if (manual == null) {
+      LoggingUtils.logError("The help is missing", language);
+      return;
+    }
+    TextView words = Ui.text(activity, "", true);
+    words.setText(words(activity, manual));
+    words.setTextColor(activity.getColor(R.color.text));
+    words.setTextIsSelectable(true);
+    int edge = Ui.dp(activity, 24);
+    words.setPadding(edge, Ui.dp(activity, 8), edge, 0);
+    ScrollView scroll = new ScrollView(activity);
+    scroll.addView(words);
+    Ui.show(
+        activity,
+        new AlertDialog.Builder(activity)
+            .setTitle(manual.title())
+            .setView(scroll)
+            .setPositiveButton(android.R.string.ok, null));
+  }
+
   private void showLicenses() {
     String[] files;
     try {
@@ -166,17 +262,9 @@ final class AboutScreen {
   }
 
   private void showLicense(CharSequence title, String file) {
-    String text;
-    try (InputStream in = activity.getAssets().open(LICENSES + "/" + file)) {
-      ByteArrayOutputStream all = new ByteArrayOutputStream();
-      byte[] part = new byte[8192];
-      int count;
-      while ((count = in.read(part)) > 0) {
-        all.write(part, 0, count);
-      }
-      text = new String(all.toByteArray(), StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      LoggingUtils.logError("A licence cannot be read", e);
+    String text = asset(activity, LICENSES + "/" + file);
+    if (text == null) {
+      LoggingUtils.logError("A licence cannot be read", file);
       return;
     }
     TextView words = Ui.text(activity, readable(text), true);

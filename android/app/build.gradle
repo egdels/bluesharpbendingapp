@@ -241,9 +241,36 @@ def prepareLicenseAssets = tasks.register('prepareLicenseAssets', LicenseAssetsT
     sources.from(licenseAssets.keySet().collect { rootProject.file(it) })
 }
 
+// The help is written once, in the folder help of the repository (see Manual in the shared code);
+// the desktop app and the website take the same files.
+abstract class HelpAssetsTask extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getSources()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void copyHelp() {
+        def target = new File(outputDir.get().asFile, "help")
+        project.delete(target)
+        target.mkdirs()
+        if (sources.files.isEmpty()) {
+            throw new GradleException("No help files found")
+        }
+        sources.files.each { file -> new File(target, file.name).bytes = file.bytes }
+    }
+}
+
+def prepareHelpAssets = tasks.register('prepareHelpAssets', HelpAssetsTask) {
+    sources.from(rootProject.fileTree('help') { include 'HELP*.md' })
+}
+
 androidComponents {
     onVariants(selector().all()) { variant ->
         variant.sources.assets.addGeneratedSourceDirectory(prepareLicenseAssets, { it.outputDir })
+        variant.sources.assets.addGeneratedSourceDirectory(prepareHelpAssets, { it.outputDir })
     }
 }
 
