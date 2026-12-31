@@ -21,6 +21,18 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  */
+// The Android plugin brings an old commons-compress to the build tools, and being loaded first it
+// wins over the newer one the Spring Boot plugin needs to write the website's package
+// (:webapp:bootWar fails with NoSuchMethodError on ZipArchiveOutputStream). The newer one serves
+// both.
+buildscript {
+    configurations.classpath {
+        resolutionStrategy {
+            force 'org.apache.commons:commons-compress:1.27.1'
+        }
+    }
+}
+
 plugins {
     // Enables the Java plugin for basic configuration of Java projects
     id 'java'
