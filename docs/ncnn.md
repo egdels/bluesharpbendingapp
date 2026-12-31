@@ -67,10 +67,12 @@ byte-identical. `android/app/ncnn.gradle` therefore
   `doNotStrip` in `android/app/build.gradle`);
 - pins the NDK (`ndkVersion` in `android/app/build.gradle`) and cmake (`ncnnCmakeVersion`).
 
-Checked on one machine (macOS): two builds from scratch give byte-identical libraries for all four
-ABIs, and the libraries contain no path of the build machine. **Not checked so far:** that a Linux
-build (CI, F-Droid) gives the same bytes as each other. The release workflow prints the SHA-256 of
-the four libraries; compare them with F-Droid's build of the first release that contains NCNN.
+Checked: two builds from scratch on one machine (macOS) give byte-identical libraries for all four
+ABIs, and the libraries contain no path of the build machine. A build of the first release with
+NCNN on macOS, from a copy of the tag in another folder, gives the same four libraries as the
+release workflow's build on Linux, and every other file of the APK is the same too. **Not checked
+so far:** F-Droid's own build. The release workflow prints the SHA-256 of the four libraries, to
+compare with.
 
 ## CI
 
@@ -92,7 +94,7 @@ NCNN; keep the rest of the recipe as it is:
     submodules: true
     sudo:
       - apt-get update
-      - apt-get install -y make cmake
+      - apt-get install -y make
     gradle:
       - yes
     rm:
@@ -100,6 +102,10 @@ NCNN; keep the rest of the recipe as it is:
       - desktop
       - webapp
       - package.json
+      - external/ncnn/examples
+    prebuild: sdkmanager 'cmake;3.31.6'
+    scanignore:
+      - base/src/main/resources/basic_pitch
     ndk: 28.0.13004108
 ```
 
@@ -107,17 +113,17 @@ Compared with a recipe for ONNX Runtime this drops the long timeout, the Python 
 the `scanignore`/`scandelete` entries for the ONNX Runtime sources and the separate `build` step:
 the libraries are built by Gradle itself.
 
-Open points to check with a test build (a merge request against fdroiddata, or `fdroid build`
-with the fdroidserver image) before the release:
+What the entry is for:
 
-- **cmake.** The build takes `$ANDROID_HOME/cmake/3.31.6` if it exists, else the `cmake` on
-  `PATH`, and stops if that is not 3.31.6. Debian 13 ships 3.31.6. If the build server's version
-  differs, install the SDK package in the recipe instead
-  (`sdkmanager "cmake;3.31.6"` in a `prebuild` step).
-- **Scanner.** The NCNN repository holds more than the build reads (tools, examples, tests). If
-  the scanner objects to files in it, add `scandelete: [external/ncnn]`; the build reads only
-  `CMakeLists.txt`, `cmake/` and `src/`.
-- **Identical libraries**, see above.
+- **cmake.** `sdkmanager` installs the pinned version into the SDK; the build takes
+  `$ANDROID_HOME/cmake/3.31.6` from there and stops at any other version.
+- **`rm: external/ncnn/examples`.** The folder holds two model files the scanner objects to. The
+  build reads only `CMakeLists.txt`, `cmake/` and `src/` of NCNN.
+- **`scanignore`.** The model of this app (`nmp.ncnn.bin`) is a binary file too; it is data, made
+  from the sources as described above.
+
+Not checked on F-Droid's build server. If the scanner reports an unused `scanignore` path there,
+drop those lines; if it objects to more files under `external/ncnn`, add them to `rm`.
 
 ## Speed
 
@@ -126,9 +132,9 @@ device, before the band convolution described below:
 
 | | ONNX Runtime | NCNN |
 |---|---|---|
-| Galaxy A16 (2 fast + 6 slow cores), 1 thread | 149 ms | 104 ms |
-| Galaxy A16, 2 threads | 83 ms | 90 ms |
-| Galaxy A16, runtime's default (all cores) / 4 threads | 80 ms | 115 ms |
+| Entry-level phone (2 fast + 6 slow cores), 1 thread | 149 ms | 104 ms |
+| The same phone, 2 threads | 83 ms | 90 ms |
+| The same phone, runtime's default (all cores) / 4 threads | 80 ms | 115 ms |
 | Apple M (desktop), 1 thread | 18 ms | 20 ms |
 
 Per core NCNN is the faster one, but it gained little from a second thread: it distributes a
@@ -142,7 +148,7 @@ convolution in the network when more than one thread is used (Android only; it n
 pads the input as NCNN would, cuts the output of such a layer into one band per thread and lets
 NCNN's own convolution compute each band. The results are the same bit for bit; 3x3 convolutions
 are left to NCNN, because its Winograd code works in tiles and bands would change the last digit
-there. Measured in the app's process on the Galaxy A16 (`BasicPitchOnDeviceTest`, which also
+there. Measured in the app's process on the same phone (`BasicPitchOnDeviceTest`, which also
 checks the equality), one window through `NcnnBasicPitchModelRunner`:
 
 | Threads | without bands | with bands |
