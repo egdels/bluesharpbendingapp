@@ -35,7 +35,7 @@ test {
     // Long-running benchmark/optimization tests are tagged "slow" and excluded here;
     // run them explicitly with: ./gradlew :base:slowTest
     useJUnitPlatform {
-        excludeTags 'slow', 'benchmark'
+        excludeTags 'slow', 'benchmark', 'recordings'
     }
 }
 
@@ -49,6 +49,29 @@ tasks.register('pitchBenchmark', Test) {
     }
     systemProperty 'pitchBenchmark.reportDir', layout.buildDirectory.dir('reports/pitch-benchmark').get().asFile.absolutePath
     // A benchmark is never up to date: always re-run and show the report on the console.
+    outputs.upToDateWhen { false }
+    testLogging {
+        showStandardStreams = true
+    }
+}
+
+tasks.register('recordingBenchmark', Test) {
+    description = 'Measures the pitch detectors against prepared harmonica recordings (-Precordings=<folder>, see tools/pitch-corpus/prepare.py) and writes build/reports/recording-benchmark/report.md.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'recordings'
+    }
+    systemProperty 'recordings', project.findProperty('recordings') ?: ''
+    // -Pdetectors=<regex> measures only some, -Pquick three keys as recorded, -Pmistakes=<file>
+    // writes down every frame a detector got wrong.
+    systemProperty 'recordings.detectors', project.findProperty('detectors') ?: ''
+    systemProperty 'recordings.quick', project.hasProperty('quick')
+    if (project.hasProperty('keys')) { systemProperty 'recordings.keys', project.property('keys') }
+    systemProperty 'recordings.mistakes', project.findProperty('mistakes') ?: ''
+    systemProperty 'recordingBenchmark.reportDir', layout.buildDirectory.dir('reports/recording-benchmark').get().asFile.absolutePath
+    maxHeapSize = '2g'
     outputs.upToDateWhen { false }
     testLogging {
         showStandardStreams = true
