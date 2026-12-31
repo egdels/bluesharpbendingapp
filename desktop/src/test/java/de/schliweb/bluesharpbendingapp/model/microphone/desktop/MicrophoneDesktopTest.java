@@ -135,6 +135,41 @@ class MicrophoneDesktopTest {
   }
 
   /**
+   * A device that never opens must not hold up who asks for the list (the interface does), and is
+   * not tried a second time while the first trial still hangs.
+   */
+  @Test
+  void aDeviceThatNeverOpensDoesNotHoldUpTheList() {
+    java.util.concurrent.atomic.AtomicInteger trials =
+        new java.util.concurrent.atomic.AtomicInteger();
+    MicrophoneDesktop microphone =
+        new MicrophoneDesktop() {
+          @Override
+          boolean open(javax.sound.sampled.Mixer mixer, javax.sound.sampled.DataLine.Info info) {
+            trials.incrementAndGet();
+            try {
+              new java.util.concurrent.CountDownLatch(1).await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+            return true;
+          }
+        };
+
+    String[] first =
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+            java.time.Duration.ofSeconds(30), microphone::getSupportedMicrophones);
+    int tried = trials.get();
+    String[] second =
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+            java.time.Duration.ofSeconds(30), microphone::getSupportedMicrophones);
+
+    assertEquals(0, first.length);
+    assertEquals(0, second.length);
+    assertEquals(tried, trials.get());
+  }
+
+  /**
    * These tests open a real audio input line. Skip them on machines without a microphone (e.g.
    * headless CI runners) instead of failing.
    */

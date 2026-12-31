@@ -331,19 +331,70 @@ public class MicrophoneDesktop extends AbstractMicrophone {
       if (mixer.isLineSupported(dataLineInfo)) {
         LoggingContext.setComponent("MicrophoneDesktop");
         LoggingUtils.logDebug("Mixer.getLineInfo()", mixer.getLineInfo().toString());
-        try {
-          TargetDataLine targetDataLine = (TargetDataLine) mixer.getLine(dataLineInfo);
-          targetDataLine.open();
-          targetDataLine.close();
-        } catch (LineUnavailableException e) {
-          LoggingContext.setComponent("MicrophoneDesktop");
-          LoggingUtils.logError("No supported microphone", e.getMessage());
-          continue;
+        if (opens(mixer, dataLineInfo)) {
+          microphones.add(mixer.getMixerInfo().getName());
         }
-        microphones.add(mixer.getMixerInfo().getName());
       }
     }
     return microphones.toArray(String[]::new);
+  }
+
+  /** How long a device may take to open, in milliseconds, before it counts as not usable. */
+  static final long PATIENCE = 1500;
+
+  /** The trials that have not come back, by the name of the device. */
+  private final Map<String, java.util.concurrent.Future<Boolean>> trials =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /**
+   * Tells whether a line of the device opens. A device can take for ever to open (a sound card
+   * whose other end does not answer), and this is asked from the interface, so the trial runs in a
+   * thread of its own and is waited for only so long. A trial that has not come back is not made
+   * again.
+   */
+  private boolean opens(Mixer mixer, DataLine.Info dataLineInfo) {
+    String device = mixer.getMixerInfo().getName();
+    java.util.concurrent.Future<Boolean> trial = trials.get(device);
+    if (trial == null) {
+      java.util.concurrent.FutureTask<Boolean> task =
+          new java.util.concurrent.FutureTask<>(() -> open(mixer, dataLineInfo));
+      Thread thread = new Thread(task, "MicrophoneTrial");
+      thread.setDaemon(true);
+      thread.start();
+      trial = task;
+      trials.put(device, trial);
+    }
+    try {
+      boolean opens = trial.get(PATIENCE, java.util.concurrent.TimeUnit.MILLISECONDS);
+      trials.remove(device);
+      return opens;
+    } catch (java.util.concurrent.TimeoutException e) {
+      LoggingContext.setComponent("MicrophoneDesktop");
+      LoggingUtils.logError("Microphone does not open in time", device);
+      return false;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    } catch (java.util.concurrent.ExecutionException e) {
+      trials.remove(device);
+      LoggingContext.setComponent("MicrophoneDesktop");
+      LoggingUtils.logError("No supported microphone", String.valueOf(e.getCause()));
+      return false;
+    }
+  }
+
+  /** Opens and closes a line of the device; overridden in tests. */
+  boolean open(Mixer mixer, DataLine.Info dataLineInfo) {
+    try {
+      TargetDataLine targetDataLine = (TargetDataLine) mixer.getLine(dataLineInfo);
+      targetDataLine.open();
+      targetDataLine.close();
+      return true;
+    } catch (LineUnavailableException e) {
+      LoggingContext.setComponent("MicrophoneDesktop");
+      LoggingUtils.logError("No supported microphone", e.getMessage());
+      return false;
+    }
   }
 
   /**
