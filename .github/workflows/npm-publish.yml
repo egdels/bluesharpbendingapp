@@ -47,8 +47,10 @@ jobs:
 
   publish:
     needs: check-trigger
-    # Run on manual trigger OR on successful jpackage workflow
-    if: github.event_name == 'workflow_dispatch' || needs.check-trigger.outputs.should-publish == 'true'
+    # Run on manual trigger OR on successful jpackage workflow.
+    # On a manual trigger check-trigger is skipped, and a job that needs a skipped job is skipped
+    # too unless its condition names a status function: hence !cancelled().
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check-trigger.outputs.should-publish == 'true') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -80,6 +82,12 @@ jobs:
             exit 1
           fi
           echo "✅ Package structure verified"
+
+      - name: Test the package
+        run: |
+          echo "🧪 Testing the detectors and the package..."
+          node --test webapp/src/test/javascript/detectors.test.mjs webapp/src/test/javascript/package.test.mjs
+          echo "✅ Tests passed"
 
       - name: Determine and Sync Version
         id: version-sync
