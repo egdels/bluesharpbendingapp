@@ -1,10 +1,10 @@
 # Pitch detection of single notes
 
 The app names the note a player sounds and how many cents it lies off. Three detectors can be
-chosen in the settings: YIN, MPM (the default) and Hybrid. This page says how MPM works, how the
-detectors are measured on recordings, and what was measured.
+chosen in the settings: YIN, MPM (the default) and Hybrid. This page says how they work, how they
+are measured on recordings, and what was measured.
 
-## The method
+## MPM
 
 `McLeodPitchDetector` (module `base`, package `utils`) is the McLeod pitch method. For every shift
 it asks how much a frame looks like itself (a value from -1 to 1). A note of period T looks like
@@ -27,7 +27,29 @@ Details that matter:
   confidence threshold of the settings is applied to it by the microphone classes.
 
 `MPMPitchDetector` is the entry the app uses; it adds the frequency range set for the harmonica.
-The Hybrid detector uses it for its middle range.
+
+## YIN
+
+`YinMethod` lays the first half of a frame over the frame at every shift and adds up the squared
+differences; divided by their mean up to that shift, the sum is near 0 at the period of a note.
+The paper takes the first dip below a fixed threshold. No fixed threshold tells the dips of a
+reed's overtones from the dip of a quiet or breathy note: the best one leaves 3 % of the frames
+with a wrong note. The rule used here is the one of MPM, turned over:
+
+> Of all dips, take the first that comes within 0.05 of the lowest one.
+
+Like MPM it is computed with Fourier transforms on one thread, takes its dips between the samples
+and measures the period at its last return. It is a little slower (125 µs a frame) and names a
+note less often where there is none.
+
+## Hybrid
+
+`HybridPitchDetector` asks both and names a note only if they name the same one; the pitch is the
+one MPM measures. The two mostly err in the same frames, but not always, so together they leave
+the fewest wrong notes, for twice the work (200 µs a frame).
+
+An earlier hybrid chose between YIN, MPM and a Fourier transform by the energy in two bands; the
+pages about its thresholds are kept as a record.
 
 ## Measuring on recordings
 
@@ -70,20 +92,23 @@ reference, "missed" that no note was named, "wrong" that another note was named.
 78 recordings of harmonicas in seven keys each, 546 files. Share of the frames with a clear single
 note, with the confidence threshold of the settings applied as the app does:
 
-| Detector, threshold | Right | Missed | Wrong | With noise 20 dB below: right | wrong |
-|---|---:|---:|---:|---:|---:|
-| YIN, 0.95 | 57.6 % | 40.0 % | 2.5 % | 50.5 % | 1.8 % |
-| YIN, 0.7 | 59.2 % | 27.6 % | 13.2 % | 57.7 % | 10.9 % |
-| MPM before, 0.95 | 56.5 % | 43.3 % | 0.2 % | | |
-| MPM before, 0.7 | 61.5 % | 22.9 % | 15.7 % | | |
-| MPM, 0.95 | 93.8 % | 6.0 % | 0.2 % | 69.3 % | 0.1 % |
-| MPM, 0.7 | 99.4 % | 0.1 % | 0.5 % | 93.1 % | 0.6 % |
-| Hybrid, 0.95 | 92.6 % | 7.2 % | 0.3 % | 68.2 % | 0.1 % |
-| Hybrid, 0.7 | 98.2 % | 0.9 % | 0.9 % | 91.8 % | 1.0 % |
+| Detector, threshold | Right | Missed | Wrong | Heard a note where there is none | With noise 20 dB below: right | wrong |
+|---|---:|---:|---:|---:|---:|---:|
+| YIN before, 0.95 | 57.6 % | 40.0 % | 2.5 % | 0.1 % | 50.5 % | 1.8 % |
+| YIN before, 0.7 | 59.2 % | 27.6 % | 13.2 % | 0.7 % | 57.7 % | 10.9 % |
+| MPM before, 0.95 | 56.5 % | 43.3 % | 0.2 % | 2.7 % | | |
+| MPM before, 0.7 | 61.5 % | 22.9 % | 15.7 % | 6.8 % | | |
+| YIN, 0.95 | 93.7 % | 6.0 % | 0.3 % | 0.1 % | 69.2 % | 0.2 % |
+| YIN, 0.7 | 99.4 % | 0.1 % | 0.6 % | 1.1 % | 92.8 % | 0.8 % |
+| MPM, 0.95 | 93.8 % | 6.0 % | 0.2 % | 2.0 % | 69.3 % | 0.1 % |
+| MPM, 0.7 | 99.4 % | 0.1 % | 0.5 % | 5.4 % | 93.1 % | 0.6 % |
+| Hybrid, 0.95 | 94.2 % | 5.6 % | 0.3 % | 0.5 % | 70.6 % | 0.1 % |
+| Hybrid, 0.7 | 99.3 % | 0.3 % | 0.4 % | 1.6 % | 93.1 % | 0.5 % |
 
-("MPM before" was measured on three of the seven keys.) Where a detector is right, the median
-distance to the reference is 1.4 cents for all of them. Playing the recordings 30 dB quieter
-changes nothing.
+("MPM before" was measured on three of the seven keys. The earlier hybrid was close to the MPM of
+its time.) "Heard a note where there is none" counts the frames the reference holds to be without
+a note; most of them are notes dying away. Where a detector is right, the median distance to the
+reference is 1.4 cents for all of them. Playing the recordings 30 dB quieter changes nothing.
 
 Why the detectors were wrong before: MPM took the first peak above 0.5, and YIN accepts a dip
 below 0.4 to 0.5. A reed's octave or twelfth passes both. With a high threshold the app then
@@ -120,6 +145,35 @@ a note at any threshold (synthetic benchmark).
 
 What is left wrong are mostly the first 150 ms of a note, where the overtones sound before the
 fundamental.
+
+## What the apps do before they ask a detector
+
+The tables above give the detectors the plain frames. The benchmark also holds the two chains as
+the microphone classes run them ("Desktop ..." and "Android ..." detectors), and `-Prange=lowest`
+or `-Prange=highest` gives the detectors the frequency range the app sets for a harp whose lowest
+or highest note is that of the piece. With MPM at a threshold of 0.7, on three keys:
+
+| Chain | Right | Missed | Wrong |
+|---|---:|---:|---:|
+| Plain frames | 99.5 % | 0.1 % | 0.5 % |
+| Desktop: 16 bit, high-pass, gate 0.001, last 2048 samples | 99.3 % | 0.2 % | 0.5 % |
+| Android: frames of 1024, 1768 or 3536 samples, gate 0.01 | 92.4 % to 92.8 % | 7 % | 0.5 % |
+| Android with a gate of 0.001 | 99.2 % | 0.3 % | 0.5 % |
+
+The range of a harp instead of the wider one of the tables changes nothing (99.3 % either way).
+
+- The desktop chain costs nothing. Its gate does count: played 30 dB quieter, 14 % of the notes
+  fall below it.
+- The desktop had a third step, a noise reduction that took a learnt level away from every
+  sample. It lost notes in every case: 98.7 % right if it learnt in a pause, 86.0 % if the player
+  was playing while it learnt; with noise 20 dB below the notes 90.6 % and 78.5 % against 93.3 %
+  without it. It was removed.
+- On Android the length of a frame is the phone's buffer. It hardly matters for the note; frames
+  of 1024 samples measure the cents less exactly (95 % within 6.3 cents instead of 4.8).
+- Android's gate of 0.01 takes 7 % of the notes of these recordings, one of 0.001 takes 0.3 %.
+  That is a number of the recordings, not of phones: measured on a phone, a harmonica played at
+  it arrives at 0.02 to 0.3 and the noise of a room below 0.008, in which a tone around 2 kHz was
+  found now and then. The gate was set between the two and is kept.
 
 ## Basic Pitch as a guide
 
