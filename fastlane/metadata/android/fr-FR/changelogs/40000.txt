@@ -1,0 +1,7 @@
+Nouveautés de la 4.0.0
+• Nouvelle interface, plus légère ; les favoris s'enregistrent et se gèrent depuis le menu
+• Détection de hauteur revue, mesurée sur des enregistrements : plus précise
+• L'aide et la politique de confidentialité se lisent dans l'app
+• App bien plus petite : le moteur d'accords fonctionne sans ONNX Runtime
+• Entraînement : tient à l'horizontale et suit la tonalité de l'harmonica
+• Corrigé : entraînement bloqué sur la première note ; fausses notes au retour dans l'app

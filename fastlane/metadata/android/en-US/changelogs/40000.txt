@@ -1,0 +1,7 @@
+What's new in 4.0.0
+• New, lighter interface; favorites are saved and managed from the menu
+• Pitch detection reworked and measured on recordings: more accurate, fewer wrong notes
+• Help and privacy policy can be read in the app
+• Much smaller app: the chord engine runs without ONNX Runtime
+• Training: fits a phone held sideways and follows the key of the harp
+• Fixed: training stuck on its first note; wrong notes after returning to the app

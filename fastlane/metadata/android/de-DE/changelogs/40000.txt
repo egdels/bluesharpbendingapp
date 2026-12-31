@@ -1,0 +1,7 @@
+Neuigkeiten in 4.0.0
+• Neue, leichtere Oberfläche; Favoriten werden über das Menü gespeichert und verwaltet
+• Tonerkennung überarbeitet und an Aufnahmen gemessen: genauer, weniger falsche Noten
+• Hilfe und Datenschutzerklärung sind in der App lesbar
+• Deutlich kleinere App: Die Akkord-Engine läuft ohne ONNX Runtime
+• Training: passt auf ein quer gehaltenes Telefon und folgt der Tonart der Harp
+• Behoben: Training blieb auf der ersten Note stehen; falsche Noten nach Rückkehr in die App

@@ -1,0 +1,7 @@
+Novedades en 4.0.0
+• Interfaz nueva y más ligera; los favoritos se guardan y gestionan desde el menú
+• Detección de tono revisada y medida con grabaciones: más precisa, menos notas erróneas
+• La ayuda y la política de privacidad se leen en la app
+• App mucho más pequeña: el motor de acordes funciona sin ONNX Runtime
+• Entrenamiento: cabe en horizontal y sigue la tonalidad de la armónica
+• Corregido: el entrenamiento se quedaba en la primera nota; notas erróneas al volver a la app
