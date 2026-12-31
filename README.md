@@ -112,10 +112,11 @@ Try the pitch detection algorithms directly in your browser:
 
 ---
 
-## The Help
+## The Help and the Privacy Policy
 
-The help of the app is written once, in the folder [help](help): `HELP.md` in English and
-`HELP.<language>.md` for the other languages. The desktop app, the Android app and the website
+The help of the app and the privacy policy of the apps are written once, in the folder
+[help](help): `HELP.md` and `PRIVACY.md` in English, `HELP.<language>.md` and
+`PRIVACY.<language>.md` for the other languages. The desktop app, the Android app and the website
 take these files when they are built and show them with their own parts, so there is no second
 copy to keep in step. See [docs/help.md](docs/help.md).
 
