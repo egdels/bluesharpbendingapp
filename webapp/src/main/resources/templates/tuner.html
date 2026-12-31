@@ -39,7 +39,7 @@
         <div class="select-container">
             <div class="select-group">
                 <label data-th-text="#{app.algorithm}" for="supportedAlgorithms"></label>
-                <select class="form-control" id="supportedAlgorithms" onchange="handleSelectionChange()"
+                <select class="form-control" id="supportedAlgorithms"
                         th:name="supportedAlgorithms">
                     <option disabled selected th:if="${selectedAlgorithm == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="algorithm : ${supportedAlgorithms}"
@@ -51,7 +51,7 @@
             </div>
             <div class="select-group">
                 <label data-th-text="#{app.concertpitch}" for="supportedConcertPitches"></label>
-                <select class="form-control" id="supportedConcertPitches" onchange="handleSelectionChange()"
+                <select class="form-control" id="supportedConcertPitches"
                         th:name="supportedConcertPitches">
                     <option disabled selected th:if="${selectedConcertPitch == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="concertPitch : ${supportedConcertPitches}"
@@ -63,7 +63,7 @@
             </div>
             <div class="select-group">
                 <label data-th-text="#{app.confidence}" for="supportedConfidences"></label>
-                <select class="form-control" id="supportedConfidences" onchange="handleSelectionChange()"
+                <select class="form-control" id="supportedConfidences"
                         th:name="supportedConfidences">
                     <option disabled selected th:if="${selectedConfidence == null}" value="" data-th-text="#{app.choose}"></option>
                     <option th:each="confidence : ${supportedConfidences}"
@@ -100,7 +100,7 @@
                     <div class="meter-needle" id="meter-needle"></div>
                 </div>
                 <p id="cents-value">0 cents</p>
-                <p id="tuning-status">Start tuning to detect notes</p>
+                <p id="tuning-status"></p>
             </div>
         </div>
 
@@ -111,304 +111,144 @@
 <footer th:replace="~{fragments/general :: footer}"></footer>
 
 <script th:inline="javascript" type="module">
-    import YINPitchDetector from './scripts/YINPitchDetector.js';
-    import MPMPitchDetector from './scripts/MPMPitchDetector.js';
-    import HybridPitchDetector from './scripts/HybridPitchDetector.js';
-    import PitchListener from './scripts/PitchListener.js';
+    import Microphone from './scripts/Microphone.js';
     import NoteLookup from './scripts/NoteLookup.js';
     import NoteUtils from './scripts/NoteUtils.js';
 
-    let confidence = 0.7;
-    let concertPitch = 442;
-    let resultDiv;
-    let mediaStream;
-    let audioContext;
-    let processingNode;
-    let algorithm = 'YIN';
+    /** What the page says when it cannot listen, in the language of the site. */
+    const TEXTS = {
+        insecure: [[#{app.mic.insecure}]],
+        unsupported: [[#{app.mic.unsupported}]],
+        denied: [[#{app.mic.denied}]],
+        none: [[#{app.mic.none}]],
+        busy: [[#{app.mic.busy}]],
+        failed: [[#{app.mic.failed}]],
+        ended: [[#{app.mic.ended}]],
+    };
 
-    // Tuner display elements
-    let noteNameElement;
-    let frequencyElement;
-    let centsValueElement;
-    let tuningStatusElement;
-    let meterNeedle;
-
-    function isAudioWorkletSupported() {
-        return window.AudioContext && 'audioWorklet' in AudioContext.prototype;
-    }
-
-    function isSafari() {
-        return !!navigator.vendor && navigator.vendor.indexOf('Apple') > -1 &&
-            navigator.userAgent.indexOf('CriOS') === -1 &&
-            navigator.userAgent.indexOf('FxiOS') === -1;
-    }
-
-    function isGetUserMediaSupported() {
-        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    }
-
-    function isWebAudioSupported() {
-        return !!(window.AudioContext || window.webkitAudioContext);
-    }
-
-    function isScriptProcessorSupported() {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return false;
-
-        const ctx = new AudioContext();
-        const isSupported = typeof ctx.createScriptProcessor === 'function';
-        ctx.close();
-        return isSupported;
-    }
-
-    function handleSelectionChange() {
-        // Update settings when selections change
-        algorithm = document.getElementById('supportedAlgorithms').value;
-        concertPitch = document.getElementById('supportedConcertPitches').value;
-        confidence = document.getElementById('supportedConfidences').value;
-
-        NoteLookup.concertPitch = concertPitch;
-    }
+    /** What the tuner says about a note. */
+    const SAYS = {
+        idle: [[#{app.tuner.idle}]],
+        listening: [[#{app.tuner.listening}]],
+        intune: [[#{app.tuner.intune}]],
+        slightlyflat: [[#{app.tuner.slightlyflat}]],
+        slightlysharp: [[#{app.tuner.slightlysharp}]],
+        flat: [[#{app.tuner.flat}]],
+        sharp: [[#{app.tuner.sharp}]],
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
-        // Initialize UI elements
-        resultDiv = document.getElementById('result');
-        noteNameElement = document.getElementById('note-name');
-        frequencyElement = document.getElementById('frequency');
-        centsValueElement = document.getElementById('cents-value');
-        tuningStatusElement = document.getElementById('tuning-status');
-        meterNeedle = document.getElementById('meter-needle');
+        const start = document.getElementById('start');
+        const stop = document.getElementById('stop');
+        const notice = document.getElementById('result');
+        const noteNameElement = document.getElementById('note-name');
+        const frequencyElement = document.getElementById('frequency');
+        const centsValueElement = document.getElementById('cents-value');
+        const tuningStatusElement = document.getElementById('tuning-status');
+        const meterNeedle = document.getElementById('meter-needle');
+        const algorithms = document.getElementById('supportedAlgorithms');
+        const concertPitches = document.getElementById('supportedConcertPitches');
+        const confidences = document.getElementById('supportedConfidences');
+        let microphone = null;
+        let confidence = 0.7;
 
-        // Hide result div initially
-        resultDiv.style.visibility = 'hidden';
-        resultDiv.style.display = 'none';
-
-        // Check browser compatibility
-        const hasGetUserMedia = isGetUserMediaSupported();
-        const hasWebAudio = isWebAudioSupported();
-        const hasAudioWorklet = isAudioWorkletSupported();
-        const hasScriptProcessor = isScriptProcessorSupported();
-        const isSafariBrowser = isSafari();
-
-        // Display appropriate warnings based on browser capabilities
-        if (!hasGetUserMedia) {
-            showError('Your browser does not support microphone access. Please use a modern browser like Chrome, Firefox, or Edge.', '#ffcc00');
-        } else if (!hasWebAudio) {
-            showError('Your browser does not support audio processing. Please use a modern browser like Chrome, Firefox, or Edge.', '#ffcc00');
-        } else if (!hasAudioWorklet && !hasScriptProcessor) {
-            showError('Your browser does not support required audio processing features. Please use a modern browser like Chrome, Firefox, or Edge.', '#ffcc00');
-        } else if (isSafariBrowser) {
-            showError('Safari has limited support for audio processing. The app will use a fallback method which may affect performance.', '#ffcc00');
+        function settings() {
+            NoteLookup.concertPitch = concertPitches.value;
+            confidence = parseFloat(confidences.value);
         }
 
-        document.getElementById('start').addEventListener('click', async () => {
-            document.getElementById('start').disabled = true;
-            document.getElementById('stop').disabled = false;
+        function rest(status) {
+            noteNameElement.textContent = '--';
+            frequencyElement.textContent = '-- Hz';
+            centsValueElement.textContent = '0 cents';
+            tuningStatusElement.textContent = status;
+            meterNeedle.style.left = '50%';
+            meterNeedle.style.backgroundColor = 'gray';
+        }
 
-            resultDiv.style.visibility = 'hidden';
-            resultDiv.style.display = 'none';
-
-            // Update settings from UI
-            concertPitch = document.getElementById('supportedConcertPitches').value;
-            NoteLookup.concertPitch = concertPitch;
-            confidence = document.getElementById('supportedConfidences').value;
-            algorithm = document.getElementById('supportedAlgorithms').value;
-
-            try {
-                // Request microphone access with error handling
-                try {
-                    mediaStream = await navigator.mediaDevices.getUserMedia({
-                        // The browser's help for speech harms music: it takes a held note for noise.
-                        audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}
-                    });
-                } catch (micError) {
-                    handleError(new Error(`Microphone access denied: ${micError.message}`));
-                    return;
-                }
-
-                // Initialize AudioContext with fallback
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                audioContext = new AudioContextClass();
-
-                // Resume AudioContext if it's suspended (needed for some browsers)
-                if (audioContext.state === 'suspended') {
-                    await audioContext.resume();
-                }
-
-                // Feature-based processing
-                if (isAudioWorkletSupported() && !isSafari()) {
-                    try {
-                        // Modern approach with AudioWorkletNode
-                        await audioContext.audioWorklet.addModule('./scripts/PitchProcessor.js');
-
-                        processingNode = new AudioWorkletNode(audioContext, 'pitch-processor', {
-                            numberOfInputs: 1,
-                            numberOfOutputs: 1,
-                            processorOptions: {
-                                sampleRate: audioContext.sampleRate,
-                                algorithm: algorithm
-                            },
-                        });
-
-                        processingNode.port.onmessage = (event) => {
-                            processAudioResult(event.data);
-                        };
-                    } catch (workletError) {
-                        console.warn("AudioWorklet failed to initialize, falling back to ScriptProcessor:", workletError);
-                        // If AudioWorklet fails, fall back to ScriptProcessor
-                        if (isScriptProcessorSupported()) {
-                            initializeScriptProcessor();
-                        } else {
-                            throw new Error("Neither AudioWorklet nor ScriptProcessor are available");
-                        }
-                    }
-                } else if (isScriptProcessorSupported()) {
-                    // Fallback to the old ScriptProcessorNode
-                    initializeScriptProcessor();
-                } else {
-                    throw new Error("Your browser doesn't support required audio processing features");
-                }
-
-                // Helper function to initialize ScriptProcessor
-                function initializeScriptProcessor() {
-                    // Small pieces, which the listener puts together into overlapping frames.
-                    processingNode = audioContext.createScriptProcessor(1024, 1, 1);
-                    const listener = new PitchListener({
-                        sampleRate: audioContext.sampleRate,
-                        algorithm: algorithm
-                    }, processAudioResult);
-
-                    processingNode.onaudioprocess = (e) => {
-                        listener.push(e.inputBuffer.getChannelData(0));
-                    };
-                }
-
-                const source = audioContext.createMediaStreamSource(mediaStream);
-                source.connect(processingNode);
-                processingNode.connect(audioContext.destination);
-
-                // Update UI
-                tuningStatusElement.textContent = "Listening...";
-
-            } catch (err) {
-                handleError(err);
+        function idle(text = '') {
+            if (microphone) {
+                microphone.stop();
+                microphone = null;
             }
-        });
+            rest(SAYS.idle);
+            notice.textContent = text;
+            start.disabled = false;
+            stop.disabled = true;
+        }
 
-        function processAudioResult(result) {
-            if (result.pitch > 0 && result.confidence >= confidence) {
-                const pitch = result.pitch;
-                const noteName = NoteLookup.getNoteName(pitch);
-
-                if (noteName) {
-                    const noteFrequency = NoteLookup.getFrequency(noteName);
-                    const cents = NoteUtils.getCents(pitch, noteFrequency);
-
-                    // Update UI elements
-                    noteNameElement.textContent = noteName;
-                    frequencyElement.textContent = Math.round(pitch) + " Hz";
-                    centsValueElement.textContent = Math.round(cents) + " cents";
-
-                    // Update tuning meter
-                    updateTuningMeter(cents);
-                }
+        function show(result) {
+            if (!(result.pitch > 0 && result.confidence >= confidence)) {
+                // The tuner keeps the last note, so that it can be read after it has faded.
+                return;
             }
+            const noteName = NoteLookup.getNoteName(result.pitch);
+            if (!noteName) {
+                return;
+            }
+            // Above zero: higher than the note.
+            const cents = NoteUtils.getCents(result.pitch, NoteLookup.getFrequency(noteName));
+            const rounded = Math.round(cents);
+            noteNameElement.textContent = noteName;
+            frequencyElement.textContent = result.pitch.toFixed(1) + ' Hz';
+            centsValueElement.textContent = (rounded > 0 ? '+' : '') + rounded + ' cents';
+            updateTuningMeter(cents);
         }
 
         function updateTuningMeter(cents) {
-            // Normalize cents value to position the needle
-            // Cents range from -50 to +50, with 0 being perfectly in tune
-            const normalizedPosition = (cents + 50) / 100; // Convert to 0-1 range
-            const position = Math.max(0, Math.min(1, normalizedPosition)) * 100; // Convert to percentage and clamp
-
-            // Position the needle
+            // 50 cents below the note is the left edge, 50 cents above it the right edge.
+            const position = Math.max(0, Math.min(1, (cents + 50) / 100)) * 100;
             meterNeedle.style.left = `${position}%`;
-
-            // Determine color based on how close to being in tune
-            let color;
             if (Math.abs(cents) < 5) {
-                color = 'green';
-                tuningStatusElement.textContent = "In tune!";
+                meterNeedle.style.backgroundColor = 'green';
+                tuningStatusElement.textContent = SAYS.intune;
             } else if (Math.abs(cents) < 15) {
-                color = 'yellow';
-                tuningStatusElement.textContent = cents < 0 ? "Slightly flat" : "Slightly sharp";
+                meterNeedle.style.backgroundColor = 'yellow';
+                tuningStatusElement.textContent = cents < 0 ? SAYS.slightlyflat : SAYS.slightlysharp;
             } else {
-                color = 'red';
-                tuningStatusElement.textContent = cents < 0 ? "Too flat" : "Too sharp";
-            }
-
-            meterNeedle.style.backgroundColor = color;
-        }
-
-        function handleError(err) {
-            console.error("Audio processing error:", err);
-
-            let errorMessage = err.message;
-            let errorColor = 'red';
-
-            // Provide more user-friendly error messages based on error type
-            if (errorMessage.includes('Permission denied') || errorMessage.includes('access denied') || 
-                errorMessage.includes('NotAllowedError') || errorMessage.includes('PermissionDeniedError')) {
-                errorMessage = "Microphone access was denied. Please allow microphone access and try again.";
-            } else if (errorMessage.includes('NotFoundError') || errorMessage.includes('DevicesNotFoundError')) {
-                errorMessage = "No microphone was found. Please connect a microphone and try again.";
-            } else if (errorMessage.includes('NotReadableError') || errorMessage.includes('TrackStartError')) {
-                errorMessage = "Could not access your microphone. It may be in use by another application.";
-            } else if (errorMessage.includes('AbortError')) {
-                errorMessage = "Microphone access was aborted. Please try again.";
-            } else if (errorMessage.includes('SecurityError')) {
-                errorMessage = "Microphone access was blocked due to security restrictions. Please use HTTPS or localhost.";
-            } else if (errorMessage.includes('support')) {
-                // For browser support issues, use yellow instead of red
-                errorColor = '#ffcc00';
-            }
-
-            showError(errorMessage, errorColor);
-
-            // Reset button states
-            document.getElementById('start').disabled = false;
-            document.getElementById('stop').disabled = true;
-
-            // Clean up any existing audio resources
-            cleanupAudio();
-        }
-
-        function showError(message, color) {
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = color;
-            resultDiv.innerHTML = message;
-        }
-
-        function cleanupAudio() {
-            if (processingNode) {
-                processingNode.disconnect();
-                processingNode = null;
-            }
-            if (mediaStream) {
-                mediaStream.getTracks().forEach(track => track.stop());
-                mediaStream = null;
-            }
-            if (audioContext) {
-                audioContext.close().catch(e => console.warn("Error closing AudioContext:", e));
-                audioContext = null;
+                meterNeedle.style.backgroundColor = 'red';
+                tuningStatusElement.textContent = cents < 0 ? SAYS.flat : SAYS.sharp;
             }
         }
 
-        // Stop button handler
-        document.getElementById('stop').addEventListener('click', () => {
-            cleanupAudio();
+        async function listen() {
+            start.disabled = true;
+            stop.disabled = false;
+            notice.textContent = '';
+            settings();
+            rest(SAYS.listening);
+            if (microphone) {
+                microphone.stop();
+            }
+            const mine = new Microphone({algorithm: algorithms.value}, show,
+                reason => idle(TEXTS[reason] || TEXTS.failed));
+            microphone = mine;
+            try {
+                await mine.start();
+            } catch (error) {
+                console.error(error);
+                if (microphone === mine) {
+                    idle(TEXTS[error.reason] || TEXTS.failed);
+                }
+            }
+        }
 
-            // Reset UI
-            noteNameElement.textContent = "--";
-            frequencyElement.textContent = "-- Hz";
-            centsValueElement.textContent = "0 cents";
-            tuningStatusElement.textContent = "Start tuning to detect notes";
-            meterNeedle.style.left = "50%";
-            meterNeedle.style.backgroundColor = "gray";
+        rest(SAYS.idle);
+        const obstacle = Microphone.obstacle();
+        if (obstacle) {
+            notice.textContent = TEXTS[obstacle];
+            start.disabled = true;
+        }
 
-            document.getElementById('start').disabled = false;
-            document.getElementById('stop').disabled = true;
+        start.addEventListener('click', listen);
+        stop.addEventListener('click', () => idle());
+        // A changed setting counts at once; another algorithm needs the listening started anew.
+        concertPitches.addEventListener('change', settings);
+        confidences.addEventListener('change', settings);
+        algorithms.addEventListener('change', () => {
+            if (microphone) {
+                listen();
+            }
         });
     });
 </script>

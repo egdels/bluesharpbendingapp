@@ -44,9 +44,12 @@ class PitchListener {
 
     static DETECTORS = {YIN: YINPitchDetector, MPM: MPMPitchDetector, HYBRID: HybridPitchDetector};
 
-    /** The samples of a frame at a sample rate: 4096 up to 48 kHz, twice that at twice the rate. */
+    /**
+     * The samples of a frame at a sample rate: the largest power of two within 100 ms, which is
+     * 4096 at 44.1 and 48 kHz, 8192 at 96 kHz and 1024 at the 16 kHz of some headsets.
+     */
     static frameLength(sampleRate) {
-        let length = 4096;
+        let length = 1024;
         while (length * 2 <= sampleRate * 0.1) {
             length *= 2;
         }

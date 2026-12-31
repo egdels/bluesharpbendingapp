@@ -182,7 +182,7 @@ button:disabled { opacity: 0.45; cursor: default; background: transparent; }
 .expert-mode-hidden { display: none; }
 
 /* What the scripts have to say: empty most of the time. They colour it themselves. */
-#result { margin: 0 0 16px 0; padding: 10px 14px; border-radius: 10px; color: #1A1C1E; font-size: 15px; }
+#result { margin: 0 0 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 15px; }
 #result:empty { display: none; }
 
 /* ---- The web app: the harp ---- */

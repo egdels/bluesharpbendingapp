@@ -160,10 +160,12 @@ describe('PitchListener', () => {
         return results;
     }
 
-    test('a frame is about 90 ms at any rate', () => {
+    test('a frame is at most 100 ms at any rate', () => {
         assert.equal(PitchListener.frameLength(44100), 4096);
         assert.equal(PitchListener.frameLength(48000), 4096);
         assert.equal(PitchListener.frameLength(96000), 8192);
+        assert.equal(PitchListener.frameLength(22050), 2048);
+        assert.equal(PitchListener.frameLength(16000), 1024);
     });
 
     test('reports once the first frame is full, then every quarter frame', () => {
@@ -195,6 +197,14 @@ describe('PitchListener', () => {
         const results = listen(quiet, {sampleRate: RATE, algorithm: 'MPM'});
         assert.ok(results.length > 0);
         assert.ok(results.every(result => result.pitch === -1));
+    });
+
+    test('finds the note at the low rate of a headset too', () => {
+        const results = listen(tone(392, [1, 0.6], 16000, 16000), {sampleRate: 16000, algorithm: 'HYBRID'});
+        assert.ok(results.length > 40);
+        for (const result of results) {
+            assert.ok(Math.abs(cents(result.pitch, 392)) < 2, String(result.pitch));
+        }
     });
 
     test('gives the harp range to the detector', () => {

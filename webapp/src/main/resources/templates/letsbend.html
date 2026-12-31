@@ -123,155 +123,27 @@
 <footer th:replace="~{fragments/general :: footer}"></footer>
 
 <script th:inline="javascript" type="module">
-    import YINPitchDetector from './scripts/YINPitchDetector.js';
-    import MPMPitchDetector from './scripts/MPMPitchDetector.js';
-    import HybridPitchDetector from './scripts/HybridPitchDetector.js';
-    import PitchListener from './scripts/PitchListener.js';
+    import Microphone from './scripts/Microphone.js';
     import NoteLookup from './scripts/NoteLookup.js';
     import NoteUtils from './scripts/NoteUtils.js';
 
-    /**
-     * Represents the confidence level as a numerical value.
-     * This variable can be used to indicate the degree of certainty or trust
-     * in a specific outcome, prediction, or measurement.
-     *
-     * The value is typically a floating-point number between 0 and 1,
-     * where 0 represents no confidence and 1 represents full confidence.
-     *
-     * In this case, the confidence level is set to 0.7, which indicates
-     * a relatively high degree of certainty.
-     */
+    /** What the page says when it cannot listen, in the language of the site. */
+    const TEXTS = {
+        insecure: [[#{app.mic.insecure}]],
+        unsupported: [[#{app.mic.unsupported}]],
+        denied: [[#{app.mic.denied}]],
+        none: [[#{app.mic.none}]],
+        busy: [[#{app.mic.busy}]],
+        failed: [[#{app.mic.failed}]],
+        ended: [[#{app.mic.ended}]],
+    };
+
+    /** How sure a detector must be before a note is shown. */
     let confidence = 0.7;
-    /**
-     * Represents the standard pitch commonly used as a reference for tuning musical instruments.
-     *
-     * The `concertPitch` variable defines the frequency of the A4 note in Hertz, which serves
-     * as the standard tuning frequency. This value is typically set to 440 Hz but can vary,
-     * depending on the context or regional preferences in music performance.
-     *
-     * In this instance, `concertPitch` is set to 442 Hz, which is sometimes used in classical
-     * and orchestral music to produce a brighter timbre.
-     *
-     * This value is used as a reference point for tuning other notes relative to it.
-     *
-     * Type: Number
-     */
-    let concertPitch = 442;
-    /**
-     * A variable that represents the HTML element where results or output will be displayed.
-     * It is expected to be associated with a DOM element, typically a div container,
-     * that serves as a placeholder for dynamically inserted content.
-     */
-    let resultDiv;
-    /**
-     * Represents a MediaStream object which is used to handle audio and video data streams.
-     * The MediaStream may contain multiple tracks, such as audio tracks and video tracks.
-     * It is commonly used for working with media captured from hardware devices such as cameras and microphones
-     * or for handling media in WebRTC applications.
-     *
-     * Key features:
-     * - Provides access to and control of tracks (e.g., audio and video) it contains.
-     * - Allows you to add, remove, or manipulate tracks dynamically.
-     * - Can be used as a source for various media elements like audio and video players.
-     */
-    let mediaStream;
-    /**
-     * Represents an instance of `AudioContext`, which is a part of the Web Audio API.
-     * It provides an interface for managing, controlling, and playing audio within web applications.
-     * The `audioContext` variable is typically used to create, configure, and connect audio nodes in
-     * an audio processing graph, allowing developers to perform operations like audio playback, mixing,
-     * and processing.
-     *
-     * Key features include:
-     * - Creating audio sources such as oscillators, buffers, or media streams.
-     * - Connecting multiple audio nodes to build an audio graph.
-     * - Controlling audio properties such as gain, frequency, and playback rate.
-     * - Starting, stopping, and scheduling audio playback.
-     * - Supporting spatial audio, effects, and more.
-     */
-    let audioContext;
-    /**
-     * Represents a processing node in a system or application workflow.
-     *
-     * Typically utilized in systems involving pipelines, workflows, or
-     * data processing where each node handles specific operations.
-     *
-     * The processingNode may include logic or metadata relevant to
-     * the stage it represents within a larger process.
-     *
-     * @type {Object}
-     */
-    let processingNode;
 
-    /**
-     * Represents the algorithm name used for processing.
-     *
-     * The value of this variable is set to 'YIN', which signifies the usage
-     * of the YIN algorithm. YIN is typically employed in the context of pitch
-     * detection or pitch tracking systems to estimate the fundamental frequency
-     * of a signal.
-     */
-    let algorithm = 'YIN';
+    /** How many frames without a note may pass before the lit note goes out: about 70 ms. */
+    const PATIENCE = 3;
 
-    /**
-     * Checks if the AudioWorklet API is supported in the current browser environment.
-     *
-     * @return {boolean} Returns true if the AudioWorklet API is supported, otherwise false.
-     */
-    function isAudioWorkletSupported() {
-        return window.AudioContext && 'audioWorklet' in AudioContext.prototype;
-    }
-
-    /**
-     * Checks if the browser is Safari.
-     *
-     * @return {boolean} Returns true if the browser is Safari, otherwise false.
-     */
-    function isSafari() {
-        return !!navigator.vendor && navigator.vendor.indexOf('Apple') > -1 &&
-            navigator.userAgent.indexOf('CriOS') === -1 &&
-            navigator.userAgent.indexOf('FxiOS') === -1;
-    }
-
-    /**
-     * Checks if the getUserMedia API is supported in the current browser environment.
-     *
-     * @return {boolean} Returns true if the getUserMedia API is supported, otherwise false.
-     */
-    function isGetUserMediaSupported() {
-        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    }
-
-    /**
-     * Checks if the Web Audio API is supported in the current browser environment.
-     *
-     * @return {boolean} Returns true if the Web Audio API is supported, otherwise false.
-     */
-    function isWebAudioSupported() {
-        return !!(window.AudioContext || window.webkitAudioContext);
-    }
-
-    /**
-     * Checks if the ScriptProcessorNode API is supported in the current browser environment.
-     *
-     * @return {boolean} Returns true if the ScriptProcessorNode API is supported, otherwise false.
-     */
-    function isScriptProcessorSupported() {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return false;
-
-        const ctx = new AudioContext();
-        const isSupported = typeof ctx.createScriptProcessor === 'function';
-        ctx.close();
-        return isSupported;
-    }
-
-
-    /**
-     * Represents an array of spans.
-     * Each span can be an object or a value that defines a segment or section of content or data.
-     * This array is designed to store such segments for further processing or display.
-     */
     let spans = [];
     document.querySelectorAll('.grid-cell span').forEach(span => {
         if (span.textContent.trim() !== '') {
@@ -392,246 +264,76 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+        const start = document.getElementById('start');
+        const stop = document.getElementById('stop');
+        const notice = document.getElementById('result');
+        let microphone = null;
+        let silent = 0;
+
         document.querySelectorAll('.line').forEach(line => line.style.visibility = 'hidden');
-        resultDiv = document.getElementById('result');
 
-        // Check browser compatibility
-        const hasGetUserMedia = isGetUserMediaSupported();
-        const hasWebAudio = isWebAudioSupported();
-        const hasAudioWorklet = isAudioWorkletSupported();
-        const hasScriptProcessor = isScriptProcessorSupported();
-        const isSafariBrowser = isSafari();
+        const clear = () => handleChange({noteName: null, cents: 0, confidence: 0}, confidence);
 
-        // Display appropriate warnings based on browser capabilities
-        if (!hasGetUserMedia) {
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = '#ffcc00';
-            resultDiv.innerHTML = 'Your browser does not support microphone access. Please use a modern browser like Chrome, Firefox, or Edge.';
-        } else if (!hasWebAudio) {
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = '#ffcc00';
-            resultDiv.innerHTML = 'Your browser does not support audio processing. Please use a modern browser like Chrome, Firefox, or Edge.';
-        } else if (!hasAudioWorklet && !hasScriptProcessor) {
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = '#ffcc00';
-            resultDiv.innerHTML = 'Your browser does not support required audio processing features. Please use a modern browser like Chrome, Firefox, or Edge.';
-        } else if (isSafariBrowser) {
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = '#ffcc00';
-            resultDiv.innerHTML = 'Safari has limited support for audio processing. The app will use a fallback method which may affect performance.';
+        function idle(text = '') {
+            if (microphone) {
+                microphone.stop();
+                microphone = null;
+            }
+            clear();
+            notice.textContent = text;
+            start.disabled = false;
+            stop.disabled = true;
         }
 
-        document.getElementById('start').addEventListener('click', async () => {
-            document.getElementById('start').disabled = true;
-            document.getElementById('stop').disabled = false;
-
-            resultDiv.style.visibility = 'hidden';
-            resultDiv.style.display = 'none';
-
-            concertPitch = document.getElementById('supportedConcertPitches').value;
-            NoteLookup.concertPitch = concertPitch;
-
-            confidence = document.getElementById('supportedConfidences').value;
-
-            algorithm = document.getElementById('supportedAlgorithms').value;
-
-            // Get harmonica frequency range from hidden fields
-            const harmonicaMinFrequency = parseFloat(document.getElementById('harmonicaMinFrequency').value);
-            const harmonicaMaxFrequency = parseFloat(document.getElementById('harmonicaMaxFrequency').value);
-
-            console.log("minFrequency: " + harmonicaMinFrequency);
-            console.log("maxFrequency: " + harmonicaMaxFrequency);
-
-
-            // Set frequency range in pitch detectors
-            YINPitchDetector.setMinFrequency(harmonicaMinFrequency);
-            YINPitchDetector.setMaxFrequency(harmonicaMaxFrequency);
-            MPMPitchDetector.setMinFrequency(harmonicaMinFrequency);
-            MPMPitchDetector.setMaxFrequency(harmonicaMaxFrequency);
-            HybridPitchDetector.setMinFrequency(harmonicaMinFrequency);
-            HybridPitchDetector.setMaxFrequency(harmonicaMaxFrequency);
-
-
-            try {
-                // Request microphone access with error handling
-                try {
-                    mediaStream = await navigator.mediaDevices.getUserMedia({
-                        // The browser's help for speech harms music: it takes a held note for noise.
-                        audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}
-                    });
-                } catch (micError) {
-                    handleError(new Error(`Microphone access denied: ${micError.message}`));
-                    return;
-                }
-
-                // Initialize AudioContext with fallback
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                audioContext = new AudioContextClass();
-
-                // Resume AudioContext if it's suspended (needed for some browsers)
-                if (audioContext.state === 'suspended') {
-                    await audioContext.resume();
-                }
-
-                // Feature-based processing
-                if (isAudioWorkletSupported() && !isSafari()) {
-                    try {
-                        // Modern approach with AudioWorkletNode
-                        await audioContext.audioWorklet.addModule('./scripts/PitchProcessor.js');
-
-                        processingNode = new AudioWorkletNode(audioContext, 'pitch-processor', {
-                            numberOfInputs: 1,
-                            numberOfOutputs: 1,
-                            processorOptions: {
-                                sampleRate: audioContext.sampleRate,
-                                algorithm: algorithm,
-                                minFrequency: harmonicaMinFrequency,
-                                maxFrequency: harmonicaMaxFrequency
-                            },
-                        });
-
-                        processingNode.port.onmessage = (event) => {
-                            processAudioResult(event.data);
-                        };
-                    } catch (workletError) {
-                        console.warn("AudioWorklet failed to initialize, falling back to ScriptProcessor:", workletError);
-                        // If AudioWorklet fails, fall back to ScriptProcessor
-                        if (isScriptProcessorSupported()) {
-                            initializeScriptProcessor();
-                        } else {
-                            throw new Error("Neither AudioWorklet nor ScriptProcessor are available");
-                        }
-                    }
-                } else if (isScriptProcessorSupported()) {
-                    // Fallback to the old ScriptProcessorNode
-                    initializeScriptProcessor();
-                } else {
-                    throw new Error("Your browser doesn't support required audio processing features");
-                }
-
-                // Helper function to initialize ScriptProcessor
-                function initializeScriptProcessor() {
-                    // Small pieces, which the listener puts together into overlapping frames.
-                    processingNode = audioContext.createScriptProcessor(1024, 1, 1);
-                    const listener = new PitchListener({
-                        sampleRate: audioContext.sampleRate,
-                        algorithm: algorithm,
-                        minFrequency: harmonicaMinFrequency,
-                        maxFrequency: harmonicaMaxFrequency
-                    }, processAudioResult);
-
-                    processingNode.onaudioprocess = (e) => {
-                        listener.push(e.inputBuffer.getChannelData(0));
-                    };
-                }
-
-                const source = audioContext.createMediaStreamSource(mediaStream);
-                source.connect(processingNode);
-                processingNode.connect(audioContext.destination);
-
-            } catch (err) {
-                handleError(err);
-            }
-        });
-
-
-        /**
-         * Processes the audio result by analyzing pitch, determining the note name, calculating cents deviation,
-         * and updating the provided results and handling changes accordingly.
-         *
-         * @param {Object} result - The audio processing result object.
-         * @param {number} result.pitch - The detected pitch from the audio analysis.
-         * @param {number} result.confidence - The confidence level of the pitch detection.
-         * @return {void} The function does not return a value.
-         */
-        function processAudioResult(result) {
-            const noteName = result.pitch > 0 ? NoteLookup.getNoteName(result.pitch) : null;
+        function show(result) {
+            const noteName = result.pitch > 0 && result.confidence >= confidence
+                ? NoteLookup.getNoteName(result.pitch) : null;
             if (!noteName) {
-                // No note sounds: the last one must not stay lit.
-                handleChange({noteName: null, cents: 0, confidence: 0}, confidence);
+                // No note sounds: the last one goes out, but not for a single frame that missed.
+                if (++silent >= PATIENCE) {
+                    clear();
+                }
                 return;
             }
+            silent = 0;
             // Above zero: higher than the note.
             const cents = NoteUtils.getCents(result.pitch, NoteLookup.getFrequency(noteName));
             handleChange({noteName: noteName, cents: cents, confidence: result.confidence}, confidence);
         }
 
-        /**
-         * Handles errors related to audio processing and updates the UI accordingly.
-         * Provides user-friendly error messages based on the type of error.
-         *
-         * @param {Error} err - The error object representing the issue encountered.
-         * @return {void} This function does not return a value.
-         */
-        function handleError(err) {
-            console.error("Audio processing error:", err);
-
-            let errorMessage = err.message;
-            let errorColor = 'red';
-
-            // Provide more user-friendly error messages based on error type
-            if (errorMessage.includes('Permission denied') || errorMessage.includes('access denied') || 
-                errorMessage.includes('NotAllowedError') || errorMessage.includes('PermissionDeniedError')) {
-                errorMessage = "Microphone access was denied. Please allow microphone access and try again.";
-            } else if (errorMessage.includes('NotFoundError') || errorMessage.includes('DevicesNotFoundError')) {
-                errorMessage = "No microphone was found. Please connect a microphone and try again.";
-            } else if (errorMessage.includes('NotReadableError') || errorMessage.includes('TrackStartError')) {
-                errorMessage = "Could not access your microphone. It may be in use by another application.";
-            } else if (errorMessage.includes('AbortError')) {
-                errorMessage = "Microphone access was aborted. Please try again.";
-            } else if (errorMessage.includes('SecurityError')) {
-                errorMessage = "Microphone access was blocked due to security restrictions. Please use HTTPS or localhost.";
-            } else if (errorMessage.includes('support')) {
-                // For browser support issues, use yellow instead of red
-                errorColor = '#ffcc00';
-            }
-
-            // Update UI
-            resultDiv.style.visibility = 'visible';
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = errorColor;
-            resultDiv.innerHTML = errorMessage;
-
-            // Reset button states
-            document.getElementById('start').disabled = false;
-            document.getElementById('stop').disabled = true;
-
-            // Clean up any existing audio resources
-            if (processingNode) {
-                processingNode.disconnect();
-                processingNode = null;
-            }
-            if (mediaStream) {
-                mediaStream.getTracks().forEach(track => track.stop());
-                mediaStream = null;
-            }
-            if (audioContext) {
-                audioContext.close().catch(e => console.warn("Error closing AudioContext:", e));
-                audioContext = null;
-            }
+        const obstacle = Microphone.obstacle();
+        if (obstacle) {
+            notice.textContent = TEXTS[obstacle];
+            start.disabled = true;
         }
 
-        // Stop button handler
-        document.getElementById('stop').addEventListener('click', () => {
-            if (processingNode) {
-                processingNode.disconnect();
-            }
-            if (mediaStream) {
-                mediaStream.getTracks().forEach(track => track.stop());
-            }
-            if (audioContext) {
-                audioContext.close();
-            }
+        start.addEventListener('click', async () => {
+            start.disabled = true;
+            stop.disabled = false;
+            notice.textContent = '';
+            silent = 0;
 
-            // Nothing sounds any more.
-            handleChange({noteName: null, cents: 0, confidence: 0}, confidence);
-            document.getElementById('start').disabled = false;
-            document.getElementById('stop').disabled = true;
+            NoteLookup.concertPitch = document.getElementById('supportedConcertPitches').value;
+            confidence = parseFloat(document.getElementById('supportedConfidences').value);
+
+            const mine = new Microphone({
+                algorithm: document.getElementById('supportedAlgorithms').value,
+                // The range of the chosen harp.
+                minFrequency: parseFloat(document.getElementById('harmonicaMinFrequency').value),
+                maxFrequency: parseFloat(document.getElementById('harmonicaMaxFrequency').value)
+            }, show, reason => idle(TEXTS[reason] || TEXTS.failed));
+            microphone = mine;
+            try {
+                await mine.start();
+            } catch (error) {
+                console.error(error);
+                if (microphone === mine) {
+                    idle(TEXTS[error.reason] || TEXTS.failed);
+                }
+            }
         });
+
+        stop.addEventListener('click', () => idle());
     });
 </script>
 </body>
