@@ -9,7 +9,6 @@
 import { 
   YINPitchDetector, 
   MPMPitchDetector, 
-  FFTDetector, 
   HybridPitchDetector,
   NoteUtils,
   NoteLookup
@@ -31,10 +30,13 @@ function compareAlgorithms(audioData, sampleRate) {
   MPMPitchDetector.setMinFrequency(minFrequency);
   MPMPitchDetector.setMaxFrequency(maxFrequency);
 
+  // Hybrid asks both and hands its range on to them
+  HybridPitchDetector.setMinFrequency(minFrequency);
+  HybridPitchDetector.setMaxFrequency(maxFrequency);
+
   // Detect pitch using different algorithms
   const yinResult = YINPitchDetector.detectPitch(audioData, sampleRate);
   const mpmResult = MPMPitchDetector.detectPitch(audioData, sampleRate);
-  const fftResult = FFTDetector.detectPitch(audioData, sampleRate);
   const hybridResult = HybridPitchDetector.detectPitch(audioData, sampleRate);
 
   // Display results
@@ -45,7 +47,6 @@ function compareAlgorithms(audioData, sampleRate) {
 
   displayResult('YIN Algorithm', yinResult, sampleRate);
   displayResult('MPM Algorithm', mpmResult, sampleRate);
-  displayResult('FFT Algorithm', fftResult, sampleRate);
   displayResult('Hybrid Algorithm', hybridResult, sampleRate);
 
   console.log('===========================================');

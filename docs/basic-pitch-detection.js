@@ -32,20 +32,23 @@ function processMicrophoneData(audioData, sampleRate) {
 async function startMicrophoneAnalysis() {
   try {
     // Request microphone access
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      // The browser's help for speech harms music: it takes a held note for noise.
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
 
     // Create audio context
     const audioContext = new AudioContext();
     const source = audioContext.createMediaStreamSource(stream);
 
-    // Create analyzer node
+    // Create analyzer node: it keeps the last 4096 samples, about 90 ms.
+    // Frames of that length name fewer wrong notes than shorter ones.
     const analyserNode = audioContext.createAnalyser();
-    analyserNode.fftSize = 2048;
+    analyserNode.fftSize = 4096;
     source.connect(analyserNode);
 
     // Create buffer for audio data
-    const bufferLength = analyserNode.frequencyBinCount;
-    const audioData = new Float32Array(bufferLength);
+    const audioData = new Float32Array(analyserNode.fftSize);
 
     // Process audio data at regular intervals
     function analyzeAudio() {
@@ -82,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function nodejsExample() {
   // In a real application, you would get audio data from a file or other source
   const sampleRate = 44100;
-  const audioData = new Float32Array(2048).fill(0);
+  const audioData = new Float32Array(4096).fill(0);
 
   // Generate a simple sine wave at 440 Hz (A4)
   const frequency = 440;
