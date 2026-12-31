@@ -523,7 +523,7 @@ class HybridPitchDetectorTest {
     // tolerance, minConfidence
     "934.6, 1.0, 460.0, 0.3, 467.3, 5.0, 0.8", // A weak lower tone: the period of the sound
     "934.6, 1.0, 460.0, 0.5, 467.3, 10.0, 0.3", // A moderate lower tone: the same
-    "934.6, 1.9, 460.0, 1.0, 934.6, 10.0, 0.1" // Two loud tones that do not fit: the main one
+    "934.6, 1.9, 460.0, 1.0, 467.3, 10.0, 0.1" // A loud lower tone: the same
   })
   void testHybridWithYIN_MixedFrequencies(
       double mainFrequency,

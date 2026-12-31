@@ -125,12 +125,15 @@ class YINPitchDetectorTest {
     PitchDetector.PitchDetectionResult result =
         PitchDetector.detectPitchYIN(mixedWave, SAMPLE_RATE);
 
-    // Assert that the detected frequency is within the tolerance of the main frequency
+    // The lower tone lies nearly an octave below the main one: the sound repeats with twice the
+    // period of the main tone, and that is the pitch a note with a weak fundamental has. (The
+    // recordings in the benchmark decide this: a detector that names the upper tone here names
+    // overtones there.)
     assertEquals(
-        mainFrequency,
+        mainFrequency / 2,
         result.pitch(),
         tolerance,
-        "The detected frequency should be within the tolerance range of the main frequency.");
+        "The detected frequency should be the one the sound repeats with.");
 
     // Assert that the confidence level is above the minimum threshold
     assertTrue(

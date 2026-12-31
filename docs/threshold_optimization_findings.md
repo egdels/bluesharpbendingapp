@@ -1,5 +1,9 @@
 # Optimization of THRESHOLD_LOW_FREQUENCY_ENERGY in HybridPitchDetector
 
+> This page describes an earlier hybrid detector, which chose between YIN, MPM and a Fourier
+> transform by the energy in two bands. It is kept as a record. The detectors as they are now, and
+> how they are measured, are described in [pitch-detection.md](pitch-detection.md).
+
 ## Overview
 
 This document summarizes the findings and changes made to optimize the `THRESHOLD_LOW_FREQUENCY_ENERGY` constant in the `HybridPitchDetector` class. The constant is used to determine whether to use the YIN algorithm (for low frequencies) or the MPM algorithm (for mid-range frequencies) based on the energy level of frequencies below 300 Hz.

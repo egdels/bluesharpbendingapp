@@ -1,5 +1,9 @@
 # Advantages and Disadvantages of the HYBRID Algorithm
 
+> This page describes an earlier hybrid detector, which chose between YIN, MPM and a Fourier
+> transform by the energy in two bands. It is kept as a record. The detectors as they are now, and
+> how they are measured, are described in [pitch-detection.md](pitch-detection.md).
+
 The HYBRID algorithm in the BlueSharpBendingApp combines the strengths of three different pitch detection algorithms (YIN, MPM, and FFT) to ensure optimal pitch detection across the entire frequency range of a harmonica.
 
 ## How It Works

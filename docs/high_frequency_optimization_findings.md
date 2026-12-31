@@ -1,5 +1,9 @@
 # Optimization of THRESHOLD_HIGH_FREQUENCY_ENERGY and FREQUENCY_RANGE_HIGH in HybridPitchDetector
 
+> This page describes an earlier hybrid detector, which chose between YIN, MPM and a Fourier
+> transform by the energy in two bands. It is kept as a record. The detectors as they are now, and
+> how they are measured, are described in [pitch-detection.md](pitch-detection.md).
+
 ## Overview
 
 This document summarizes the findings and changes made to optimize the `THRESHOLD_HIGH_FREQUENCY_ENERGY` and `FREQUENCY_RANGE_HIGH` constants in the `HybridPitchDetector` class. These constants are used to determine when to use the FFT algorithm for high-frequency pitch detection.
