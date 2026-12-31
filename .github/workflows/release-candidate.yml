@@ -1,0 +1,64 @@
+name: Release Candidate
+
+# Builds what a release builds (the signed Android app, the desktop installers) from the chosen
+# branch and attaches it to a GitHub pre-release tagged rc-<version>-<number>. Started by hand
+# only. Such a tag is not of the form vX.Y.Z, so F-Droid does not build it, and a pre-release is
+# not the "latest release" the apps look at, so nobody is told of a new version.
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: "Number of the release candidate (1, 2, ...)"
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Create the pre-release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          if ! [[ "$NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::The number of the release candidate must be a number, not '$NUMBER'"
+            exit 1
+          fi
+          VERSION=$(sed -n "s/^ *version = '\(.*\)'.*/\1/p" build.gradle | head -1)
+          TAG="rc-$VERSION-$NUMBER"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG exists already; choose the next number"
+            exit 1
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "$TAG" \
+            --notes "Release candidate of $VERSION: for testing, not a release."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
+
+  desktop:
+    needs: prepare
+    uses: ./.github/workflows/jpackage-release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit

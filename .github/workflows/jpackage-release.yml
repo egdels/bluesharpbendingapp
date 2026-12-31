@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v*.*.*'  # Triggers on tags like v1.0.0, v1.2.3, etc.
+  # A release candidate: called by release-candidate.yml with the tag of its pre-release.
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag of the pre-release the files are attached to (rc-X.Y.Z-N)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -50,6 +57,8 @@ jobs:
       - name: Upload installer to GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          prerelease: ${{ inputs.tag != '' && inputs.tag != null }}
           files: desktop/build/jpackage/**/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -68,6 +77,8 @@ jobs:
         if: runner.os == 'Linux'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          prerelease: ${{ inputs.tag != '' && inputs.tag != null }}
           files: |
             desktop/build/appimage-output/*.AppImage
             desktop/build/appimage-output/*.zsync

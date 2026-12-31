@@ -9,7 +9,7 @@ only holds the store metadata and changelogs).
 1. **Version.** Set the new version in both places; they must agree with the tag, otherwise the
    release workflow stops:
    - `build.gradle`: `version = 'X.Y.Z'`
-   - `android/app/build.gradle`: `versionCode = X*10000 + Y*100 + Z` (3.9.0 -> 30900)
+   - `android/app/build.gradle`: `versionCode = X*10000 + Y*100 + Z` (4.0.0 -> 40000)
 2. **Changelogs.** Add `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for every
    locale (en-US, de-DE, es-ES, fr-FR, ja-JP, zh-CN).
 3. **NCNN.** If the NCNN submodule, the NDK or the cmake version was changed, follow
@@ -18,6 +18,20 @@ only holds the store metadata and changelogs).
 4. **Commit and push** to `master`, wait for the *Code Quality* and *Build on Push* workflows.
 5. **Tag.** `git tag vX.Y.Z && git push origin vX.Y.Z`. Only tags of the form `vX.Y.Z` start a
    release; there are no suffixes such as `-rc1`.
+
+## Release candidate
+
+To try what a release would hand out before it is one, start the workflow *Release Candidate*
+by hand (Actions, "Run workflow", with the number of the candidate) after step 4. It builds the
+same files as a release, the Android app signed with the release key, and attaches them to a
+GitHub pre-release tagged `rc-X.Y.Z-N`.
+
+- Such a tag is not of the form `vX.Y.Z`: F-Droid does not build it.
+- A pre-release is not the "latest release" the apps look at, so nobody is told of a new version.
+- The files carry the version `X.Y.Z` and its version code, like the release that follows. A
+  candidate that is installed is therefore not replaced by the release on its own; install the
+  release over it by hand.
+- Pre-release and tag can be deleted when the release is out.
 
 ## What the tag starts
 

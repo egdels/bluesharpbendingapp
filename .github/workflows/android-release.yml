@@ -4,6 +4,14 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'  # v1.0.0, v1.2.3; no suffixes such as -rc1
+  # A release candidate: called by release-candidate.yml with the tag of its pre-release
+  # (rc-<version>-<number>), which F-Droid and the apps' update check do not take for a release.
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag of the pre-release the files are attached to (rc-X.Y.Z-N)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -38,11 +46,15 @@ jobs:
       - name: Check that the tag matches the version in the repository
         id: extract_version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION="${TAG#v}"
+          # A release candidate is tagged rc-<version>-<number>; the app in it has the version.
+          if [[ "$TAG" =~ ^rc-([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag $TAG is not of the form v<major>.<minor>.<patch>"
+            echo "::error::Tag $TAG is not of the form v<major>.<minor>.<patch> or rc-<major>.<minor>.<patch>-<number>"
             exit 1
           fi
           IFS='.' read -r major minor patch <<< "$VERSION"
@@ -114,10 +126,15 @@ jobs:
       - name: Create Release Notes
         env:
           VERSION: ${{ steps.extract_version.outputs.VERSION }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           {
             echo "## Lets Bend v$VERSION"
             echo
+            if [[ "$TAG" == rc-* ]]; then
+              echo "**Release candidate ($TAG): for testing, not a release.**"
+              echo
+            fi
             echo "### Downloads"
             echo "- **APK**: For direct installation (sideloading)"
             echo "- **AAB**: For Google Play Store and other app stores"
@@ -139,7 +156,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           FILES=(
             android/app/build/outputs/apk/release/android-release.apk
