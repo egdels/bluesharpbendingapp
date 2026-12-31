@@ -30,11 +30,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.schliweb.bluesharpbendingapp.app.AppWindow.Page;
 import de.schliweb.bluesharpbendingapp.utils.LicenseTexts;
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,18 +62,37 @@ class AboutScreenTest {
 
   @Test
   void theLinksOpenTheirAddresses() {
-    app.press("about-guide");
     app.press("about-download");
     app.press("about-mail");
     app.press("about-support");
 
-    assertEquals(4, opened.size());
-    assertEquals("https://www.letsbend.de/user-guide", opened.get(0));
-    assertEquals("https://www.letsbend.de/", opened.get(1));
-    assertTrue(opened.get(2).startsWith("mailto:"), opened.get(2));
-    assertTrue(opened.get(3).startsWith("https://"), opened.get(3));
+    assertEquals(3, opened.size());
+    assertEquals("https://www.letsbend.de/", opened.get(0));
+    assertTrue(opened.get(1).startsWith("mailto:"), opened.get(1));
+    assertTrue(opened.get(2).startsWith("https://"), opened.get(2));
     Label version = app.find("about-version");
     assertEquals("Version: dev", Fx.call(version::getText));
+  }
+
+  @Test
+  void theHelpIsShownInTheAppAndOpensNoAddress() {
+    app.press("about-guide");
+
+    assertTrue(app.shows("help"));
+    assertTrue(opened.isEmpty());
+    VBox words = app.find("help-words");
+    Manual manual = AboutScreen.manual("");
+    assertEquals("Let's Bend Help", manual.title());
+    assertEquals(manual.blocks().size(), Fx.call(() -> words.getChildren().size()));
+    app.press("help-ok");
+    assertFalse(app.shows("help"));
+  }
+
+  @Test
+  void theHelpComesInTheLanguageOfTheInterfaceOrInEnglish() {
+    assertEquals("Let's Bend Hilfe", AboutScreen.manual("de").title());
+    // A language the help is not written in yet.
+    assertEquals("Let's Bend Help", AboutScreen.manual("xx").title());
   }
 
   @Test

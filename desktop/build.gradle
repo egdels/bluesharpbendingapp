@@ -110,6 +110,12 @@ processResources {
             rename { name }
         }
     }
+    // The help is written once, in the folder help of the repository (see Manual in the shared
+    // code); the Android app and the website take the same files.
+    from(rootProject.file('help')) {
+        include 'HELP*.md'
+        into 'help'
+    }
     dependsOn ':base:buildNcnnHost'
     from(project(':base').ext.ncnnHostLib) {
         into 'native'

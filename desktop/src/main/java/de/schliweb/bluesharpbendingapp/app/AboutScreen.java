@@ -27,6 +27,7 @@ import de.schliweb.bluesharpbendingapp.service.VersionService;
 import de.schliweb.bluesharpbendingapp.support.SupportLinks;
 import de.schliweb.bluesharpbendingapp.utils.LicenseTexts;
 import de.schliweb.bluesharpbendingapp.utils.LoggingUtils;
+import de.schliweb.bluesharpbendingapp.utils.Manual;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +41,8 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 
 /**
  * What the app is: its name and version, where its guide and its newest version are, how to reach
@@ -47,9 +50,11 @@ import javafx.scene.layout.VBox;
  */
 final class AboutScreen {
 
-  private static final String USER_GUIDE = "https://www.letsbend.de/user-guide";
   private static final String DOWNLOAD = "https://www.letsbend.de/";
   private static final String MAIL = "mailto:christian.kierdorf@schliweb.de?subject=";
+
+  /** Where the help files are among the resources. */
+  static final String HELP = "/help/";
 
   /** Where the licence texts are among the resources. */
   static final String LICENSES = "/licenses/";
@@ -84,8 +89,7 @@ final class AboutScreen {
     versionLine.setId("about-version");
     card.getChildren().addAll(name, description, versionLine);
 
-    card.getChildren()
-        .add(link("about-guide", Texts.get("about.userguide"), () -> Ui.open(USER_GUIDE)));
+    card.getChildren().add(link("about-guide", Texts.get("about.userguide"), this::showHelp));
     update.setId("about-update");
     update.setOnAction(event -> checkForUpdate());
     updateResult.setId("about-update-result");
@@ -175,6 +179,75 @@ final class AboutScreen {
   /** What the check for a newer version said; for tests. */
   String updateResult() {
     return updateResult.getText();
+  }
+
+  // ---- The help
+
+  /**
+   * Reads the help in the language of the interface, or in English if there is none in it; null if
+   * the app carries no help at all.
+   */
+  static Manual manual(String language) {
+    for (String file : Manual.files(language)) {
+      try (InputStream in = AboutScreen.class.getResourceAsStream(HELP + file)) {
+        if (in != null) {
+          return Manual.read(
+              new String(in.readAllBytes(), StandardCharsets.UTF_8), Texts.get("about.userguide"));
+        }
+      } catch (IOException e) {
+        LoggingUtils.logError("The help cannot be read: " + file, e);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Shows the help.
+   *
+   * @return the sheet; null if the app carries no help
+   */
+  Sheet showHelp() {
+    Manual manual = manual(Texts.language());
+    if (manual == null) {
+      return null;
+    }
+    VBox words = new VBox();
+    words.setId("help-words");
+    words.getStyleClass().add("help");
+    for (Manual.Block block : manual.blocks()) {
+      if (block.kind() == Manual.Kind.HEADING) {
+        Label heading = new Label(block.text());
+        heading.getStyleClass().add("help-heading");
+        heading.setWrapText(true);
+        words.getChildren().add(heading);
+        continue;
+      }
+      TextFlow flow = new TextFlow();
+      boolean isItem = block.kind() == Manual.Kind.ITEM;
+      flow.getStyleClass().add(isItem ? "help-item" : "help-paragraph");
+      if (isItem) {
+        flow.getChildren().add(helpText("\u2022  ", false));
+      }
+      for (Manual.Words part : block.words()) {
+        flow.getChildren().add(helpText(part.text(), part.strong()));
+      }
+      words.getChildren().add(flow);
+    }
+    ScrollPane scroll = new ScrollPane(words);
+    scroll.setFitToWidth(true);
+    scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    return new Sheet(layers, "help", manual.title(), scroll)
+        .width(620)
+        .tall()
+        .air()
+        .button("help-ok", Texts.get("dialog.ok"), true, null)
+        .show();
+  }
+
+  private static Text helpText(String text, boolean isStrong) {
+    Text node = new Text(text);
+    node.getStyleClass().add(isStrong ? "help-strong" : "help-text");
+    return node;
   }
 
   // ---- The licences

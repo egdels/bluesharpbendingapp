@@ -147,5 +147,10 @@
 .sheet-title { -fx-font-size: 19px; -fx-font-weight: bold; }
 .sheet-buttons { -fx-padding: 4 0 0 0; }
 .license { -fx-font-size: 13px; }
+.help { -fx-spacing: 8; -fx-padding: 0 12 0 0; }
+.help-heading { -fx-text-fill: -lb-brand; -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 12 0 0 0; }
+.help-item { -fx-padding: 0 0 0 8; }
+.help-text, .help-strong { -fx-fill: -lb-ink; -fx-font-size: 14px; }
+.help-strong { -fx-font-weight: bold; }
 /* Behind a sheet: dimmed already, not grey as well. */
 .main:disabled, .main:disabled *, .veil:disabled, .veil:disabled * { -fx-opacity: 1; }

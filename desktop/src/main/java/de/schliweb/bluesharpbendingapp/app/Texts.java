@@ -48,6 +48,11 @@ final class Texts {
             ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
   }
 
+  /** The language the texts are in, such as "de"; empty for English. */
+  static String language() {
+    return bundle.getLocale().getLanguage();
+  }
+
   /**
    * A text of the interface.
    *

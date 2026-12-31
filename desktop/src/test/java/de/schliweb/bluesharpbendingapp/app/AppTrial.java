@@ -100,6 +100,9 @@ class AppTrial {
 
     app.show(Page.ABOUT);
     picture("07_about");
+    app.press("about-guide");
+    picture("07_help");
+    app.press("help-ok");
     app.press("about-licenses");
     picture("08_licenses");
     app.press("license-4");
