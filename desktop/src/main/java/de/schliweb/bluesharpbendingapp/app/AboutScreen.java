@@ -77,7 +77,13 @@ final class AboutScreen {
     InputStream picture = AboutScreen.class.getResourceAsStream("/images/ic_about.png");
     if (picture != null) {
       // The sign is white: it stands on a field of the app's colour, light or dark.
-      StackPane sign = new StackPane(new ImageView(new Image(picture, 72, 72, true, true)));
+      // The picture holds the harp alone, in more points than are shown, for sharp screens.
+      ImageView harp = new ImageView(new Image(picture));
+      harp.setPreserveRatio(true);
+      harp.setSmooth(true);
+      harp.setFitWidth(84);
+      StackPane sign = new StackPane(harp);
+      sign.setMinSize(108, 108);
       sign.getStyleClass().add("logo");
       sign.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
       card.getChildren().add(sign);
