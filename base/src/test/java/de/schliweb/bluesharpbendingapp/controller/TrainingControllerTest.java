@@ -165,6 +165,45 @@ class TrainingControllerTest {
     verify(training).setPrecision(20); // 20 is the value at index 1
   }
 
+  /** A training without a precision (0 cents) can be met by no note and never goes on. */
+  @Test
+  void aTrainingThatStartsHasThePrecisionThatIsChosen() {
+    when(model.getSelectedPrecisionIndex()).thenReturn(2);
+
+    trainingController.handleTrainingStart();
+
+    verify(training).setPrecision(30);
+  }
+
+  @Test
+  void aTrainingThatIsChosenHasThePrecisionThatIsChosen() {
+    when(model.getSelectedPrecisionIndex()).thenReturn(1);
+
+    trainingController.handleTrainingSelection(0);
+
+    verify(training).setPrecision(20);
+  }
+
+  @Test
+  void theTrainingFollowsTheKeyOfTheHarp() {
+    when(model.getStoredKeyIndex()).thenReturn(5);
+    when(model.getStoredTrainingIndex()).thenReturn(1);
+
+    trainingController.handleTrainingStart();
+
+    abstractTrainingMock.verify(() -> AbstractTraining.create(5, 1));
+  }
+
+  @Test
+  void aTrainingThatRunsKeepsItsKey() {
+    when(training.isRunning()).thenReturn(true);
+    when(model.getStoredKeyIndex()).thenReturn(5);
+
+    trainingController.initTrainingContainer();
+
+    abstractTrainingMock.verify(() -> AbstractTraining.create(5, 0), org.mockito.Mockito.never());
+  }
+
   @Test
   void testUpdateTrainingViewSubmitsToExecutor() {
     // Arrange

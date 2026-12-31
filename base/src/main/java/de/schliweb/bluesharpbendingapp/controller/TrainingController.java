@@ -71,8 +71,43 @@ public class TrainingController implements TrainingViewHandler, TrainingFrequenc
         "Creating and setting training object using stored key and training indices");
     this.training =
         AbstractTraining.create(model.getStoredKeyIndex(), model.getStoredTrainingIndex());
+    this.keyIndex = model.getStoredKeyIndex();
+    applyPrecision();
 
     LoggingUtils.logInitialized("TrainingController");
+  }
+
+  /** The key the training was made for. */
+  private int keyIndex;
+
+  /**
+   * Makes the training anew if the key of the harp has changed since it was made, unless it runs:
+   * it used to keep the notes of the key the app was started with.
+   */
+  private void followKey() {
+    if (training != null && !training.isRunning() && keyIndex != model.getStoredKeyIndex()) {
+      keyIndex = model.getStoredKeyIndex();
+      training = AbstractTraining.create(keyIndex, model.getStoredTrainingIndex());
+      applyPrecision();
+    }
+  }
+
+  /**
+   * Gives the training the precision that is chosen. A training that is made anew has none (0
+   * cents), which no note can meet: the training then stayed on its first note for ever unless the
+   * precision had been chosen again by hand.
+   */
+  private void applyPrecision() {
+    String[] supported = AbstractTraining.getSupportedPrecisions();
+    int index = model.getSelectedPrecisionIndex();
+    if (training == null || index < 0 || index >= supported.length) {
+      return;
+    }
+    try {
+      training.setPrecision(Integer.parseInt(supported[index]));
+    } catch (NumberFormatException e) {
+      LoggingUtils.logError("Failed to parse precision value at index: " + index, e);
+    }
   }
 
   /**
@@ -164,7 +199,9 @@ public class TrainingController implements TrainingViewHandler, TrainingFrequenc
             + model.getStoredKeyIndex()
             + " and training index: "
             + trainingIndex);
-    training = AbstractTraining.create(model.getStoredKeyIndex(), trainingIndex);
+    keyIndex = model.getStoredKeyIndex();
+    training = AbstractTraining.create(keyIndex, trainingIndex);
+    applyPrecision();
 
     LoggingUtils.logDebug("Initializing training container after selection");
     initTrainingContainer();
@@ -185,6 +222,8 @@ public class TrainingController implements TrainingViewHandler, TrainingFrequenc
     if (window.isTrainingViewActive()) {
       LoggingUtils.logDebug(
           "Training view is active. Proceeding with training container initialization");
+
+      followKey();
 
       this.trainingContainer = new TrainingContainer(training, window.getTrainingView());
       LoggingUtils.logDebug(
@@ -209,6 +248,8 @@ public class TrainingController implements TrainingViewHandler, TrainingFrequenc
     if (training != null) {
       LoggingUtils.logDebug("Retrieved training from model. Training details: " + training);
 
+      followKey();
+      applyPrecision();
       training.start();
       LoggingUtils.logOperationCompleted("Training start");
 
