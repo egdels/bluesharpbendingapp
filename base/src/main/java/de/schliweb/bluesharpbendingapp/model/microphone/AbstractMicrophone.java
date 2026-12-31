@@ -40,14 +40,14 @@ public abstract class AbstractMicrophone implements Microphone {
    * Represents the confidence level used by the microphone for audio processing and analysis.
    *
    * <p>This variable holds a numeric value between 0.0 and 1.0, where higher values indicate
-   * greater confidence in the results of the audio processing algorithm. The default value is set
-   * to 0.95, providing a balance between accuracy and computational efficiency.
+   * greater confidence in the results of the audio processing algorithm. The default value is 0.7,
+   * as in the settings (see MainModel).
    *
    * <p>The confidence level can be adjusted dynamically based on the index of available confidence
    * levels defined in the system or application. It influences the internal processing and
    * validation mechanisms of the microphone's operations.
    */
-  protected volatile double confidence = 0.95;
+  protected volatile double confidence = 0.7;
 
   /**
    * Represents the confidence level used by the microphone specifically for chord detection.

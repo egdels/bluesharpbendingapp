@@ -28,6 +28,22 @@ final class Fft {
 
   private Fft() {}
 
+  /** The cosines of the last size asked for: computing them costs more than the transform. */
+  private static volatile double[] lastTable = new double[0];
+
+  /** cos(2 pi k / n) for k from 0 to n / 2. */
+  private static double[] table(int n) {
+    double[] table = lastTable;
+    if (table.length != n / 2 + 1) {
+      table = new double[n / 2 + 1];
+      for (int k = 0; k < table.length; k++) {
+        table[k] = Math.cos(2.0 * Math.PI * k / n);
+      }
+      lastTable = table;
+    }
+    return table;
+  }
+
   /**
    * Transforms a signal to its spectrum.
    *
@@ -57,20 +73,25 @@ final class Fft {
         im[j] = t;
       }
     }
+    double[] cos = table(n);
+    // The sine of an angle is the cosine a quarter turn before.
+    int quarter = n >> 2;
     for (int size = 2; size <= n; size <<= 1) {
       int half = size >> 1;
-      double step = -2.0 * Math.PI / size;
-      for (int k = 0; k < half; k++) {
-        double wr = Math.cos(step * k);
-        double wi = Math.sin(step * k);
-        for (int start = k; start < n; start += size) {
-          int other = start + half;
-          double xr = re[other] * wr - im[other] * wi;
-          double xi = re[other] * wi + im[other] * wr;
-          re[other] = re[start] - xr;
-          im[other] = im[start] - xi;
-          re[start] += xr;
-          im[start] += xi;
+      int stride = n / size;
+      for (int start = 0; start < n; start += size) {
+        for (int k = 0, at = 0; k < half; k++, at += stride) {
+          double wr = cos[at];
+          // (Two points have no quarter turn; their only angle is zero.)
+          double wi = n < 4 ? 0.0 : at <= quarter ? -cos[quarter - at] : -cos[at - quarter];
+          int a = start + k;
+          int b = a + half;
+          double xr = re[b] * wr - im[b] * wi;
+          double xi = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - xr;
+          im[b] = im[a] - xi;
+          re[a] += xr;
+          im[a] += xi;
         }
       }
     }

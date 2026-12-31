@@ -80,8 +80,8 @@ class AbstractMicrophoneTest {
 
   @Test
   void testGetConfidence() {
-    // Default confidence should be 0.95
-    assertEquals("0.95", microphone.getConfidence());
+    // Default confidence should be 0.7
+    assertEquals("0.7", microphone.getConfidence());
   }
 
   @Test

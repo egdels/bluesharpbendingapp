@@ -109,18 +109,13 @@ public class MainModel implements Serializable {
   private int storedPrecisionIndex = 2;
 
   /**
-   * Represents a confidence index used by the application to store or track a numeric value
-   * associated with a particular level of confidence or certainty.
-   *
-   * <p>This variable is primarily utilized as part of the application's internal logic, potentially
-   * maintaining state or providing context for file storage, model modification, or related
-   * processing tasks.
-   *
-   * <p>The value is initialized to 0, which could represent a default or uninitialized confidence
-   * level, and is likely modified during the application's runtime based on specific processing or
-   * input.
+   * The index of the confidence threshold in {@code AbstractMicrophone.getSupportedConfidences()}:
+   * a pitch is shown only if the detector is at least this sure of it. The default is 0.7. On
+   * recordings of harmonicas the default detector then names the right note in 99 % of the frames
+   * with a clear single note; at 0.95 it shows nothing in 6 % of them, and in a third of them once
+   * there is some noise in the room (see docs/pitch-detection.md).
    */
-  private int storedConfidenceIndex = 0;
+  private int storedConfidenceIndex = 5;
 
   /**
    * Represents a chord confidence index used by the application to store or track a numeric value
