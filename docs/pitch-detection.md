@@ -199,16 +199,39 @@ at frames of 4096 samples (8192 above 48 kHz), which name fewer wrong and fewer 
 starts a new frame every quarter of that: about 45 times a second. It used to wait for 8192
 samples before it looked at all, five times a second.
 
-What the page does around the detectors (`PitchListener.js`, `PitchProcessor.js`):
+What the page does around the detectors (`Microphone.js`, `PitchListener.js`,
+`PitchProcessor.js`):
 
 - It asks the browser for the microphone without echo cancellation, noise suppression and
   automatic gain. These are made for speech and take a held note for noise.
+- It opens the audio at the moment Start is pressed, which some browsers require, and mixes all
+  channels of the microphone into one.
 - A frame quieter than an RMS of 0.001 holds no note, as in the desktop app.
 - The detectors run in the audio thread, which has its own copies of them: the page hands the
   algorithm and the range of the harp over when it starts the thread. (The range used to be set
-  on the page's copies only and never reached the thread.)
-- Not measured: a browser's own microphone path. The recordings are files; what a browser does to
-  the signal before the page gets it differs between browsers and devices.
+  on the page's copies only and never reached the thread.) Where the thread cannot be had, or
+  loads and stays silent, the page listens itself, with the same framing.
+- The harp page lets a lit note go out only after three frames without one (about 70 ms), so
+  that a single frame that missed does not make it flicker.
+- When it cannot listen it says why, in the language of the site: the page is not secure, the
+  microphone was not allowed, there is none, it is in use, it went away.
+
+### In a browser
+
+`webapp/src/test/javascript/browser/recording.mjs` lets a recording be the microphone of the page
+in Chromium, Firefox and WebKit (the engine of Safari) and reads every 10 ms which note the page
+shows. On twelve short recordings joined with pauses, a minute in all, at a confidence of 0.7:
+
+| Page | Browser | right note | no note | wrong note | shown in a pause |
+|---|---|---|---|---|---|
+| Harp | Chromium, Firefox, WebKit | 99.9 % | 0.0 % | 0.1 % | 0.0 % |
+| Tuner | Chromium, Firefox, WebKit | 99.9 % | – | 0.1 % | – |
+
+The same with YIN and Hybrid, and where the page listens itself. The line of the harp page lay a
+median of 1.5 cents from the reference. The display follows the sound by about 0.1 s.
+
+- Not measured: a real microphone, and Safari itself. What a browser and a device do to the
+  signal before the page gets it differs; the test hands the page a clean signal.
 
 ## Basic Pitch as a guide
 

@@ -6,7 +6,8 @@ the Java classes of the shared code line by line; `MPMPitchDetector.js`, `YINPit
 `HybridPitchDetector.js` are what the pages call; `PitchListener.js` cuts the microphone's sound
 into frames. See [docs/pitch-detection.md](../../../../docs/pitch-detection.md).
 
-The files here need Node and nothing else.
+The files here need Node and nothing else. The folder [browser](browser) holds tests that drive real
+browsers; they need more and are described there.
 
 ## `detectors.test.mjs`
 
