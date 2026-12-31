@@ -81,7 +81,7 @@ class AboutScreenTest {
     assertTrue(app.shows("help"));
     assertTrue(opened.isEmpty());
     VBox words = app.find("help-words");
-    Manual manual = AboutScreen.manual("");
+    Manual manual = AboutScreen.manual(Manual.HELP, "");
     assertEquals("Let's Bend Help", manual.title());
     assertEquals(manual.blocks().size(), Fx.call(() -> words.getChildren().size()));
     app.press("help-ok");
@@ -90,9 +90,26 @@ class AboutScreenTest {
 
   @Test
   void theHelpComesInTheLanguageOfTheInterfaceOrInEnglish() {
-    assertEquals("Let's Bend Hilfe", AboutScreen.manual("de").title());
+    assertEquals("Let's Bend Hilfe", AboutScreen.manual(Manual.HELP, "de").title());
     // A language the help is not written in yet.
-    assertEquals("Let's Bend Help", AboutScreen.manual("xx").title());
+    assertEquals("Let's Bend Help", AboutScreen.manual(Manual.HELP, "xx").title());
+  }
+
+  @Test
+  void thePrivacyPolicyIsShownInTheAppAndOpensNoAddress() {
+    app.press("about-privacy");
+
+    assertTrue(app.shows("privacy"));
+    assertTrue(opened.isEmpty());
+    VBox words = app.find("privacy-words");
+    Manual manual = AboutScreen.manual(Manual.PRIVACY, "");
+    assertEquals("Privacy Policy of the Let's Bend Apps", manual.title());
+    assertEquals(manual.blocks().size(), Fx.call(() -> words.getChildren().size()));
+    assertEquals(
+        "Datenschutzerklärung der Let's-Bend-Apps",
+        AboutScreen.manual(Manual.PRIVACY, "de").title());
+    app.press("privacy-ok");
+    assertFalse(app.shows("privacy"));
   }
 
   @Test

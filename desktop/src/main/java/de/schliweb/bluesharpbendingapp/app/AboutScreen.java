@@ -104,6 +104,7 @@ final class AboutScreen {
                 "about-support",
                 Texts.get("about.support"),
                 () -> Ui.open(SupportLinks.DONATE_URI.toString())),
+            link("about-privacy", Texts.get("about.privacy"), this::showPrivacy),
             link("about-licenses", Texts.get("about.licenses"), this::showLicenses));
 
     root = Ui.page(Ui.column(card));
@@ -184,15 +185,17 @@ final class AboutScreen {
   // ---- The help
 
   /**
-   * Reads the help in the language of the interface, or in English if there is none in it; null if
-   * the app carries no help at all.
+   * Reads the help or the privacy policy in a language, or in English if there is none in it; null
+   * if the app does not carry it at all.
+   *
+   * @param name {@link Manual#HELP} or {@link Manual#PRIVACY}
    */
-  static Manual manual(String language) {
-    for (String file : Manual.files(language)) {
+  static Manual manual(String name, String language) {
+    for (String file : Manual.files(name, language)) {
       try (InputStream in = AboutScreen.class.getResourceAsStream(HELP + file)) {
         if (in != null) {
-          return Manual.read(
-              new String(in.readAllBytes(), StandardCharsets.UTF_8), Texts.get("about.userguide"));
+          String title = Texts.get(Manual.HELP.equals(name) ? "about.userguide" : "about.privacy");
+          return Manual.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), title);
         }
       } catch (IOException e) {
         LoggingUtils.logError("The help cannot be read: " + file, e);
@@ -207,12 +210,25 @@ final class AboutScreen {
    * @return the sheet; null if the app carries no help
    */
   Sheet showHelp() {
-    Manual manual = manual(Texts.language());
+    return show(Manual.HELP, "help");
+  }
+
+  /**
+   * Shows the privacy policy of the apps.
+   *
+   * @return the sheet; null if the app does not carry it
+   */
+  Sheet showPrivacy() {
+    return show(Manual.PRIVACY, "privacy");
+  }
+
+  private Sheet show(String name, String id) {
+    Manual manual = manual(name, Texts.language());
     if (manual == null) {
       return null;
     }
     VBox words = new VBox();
-    words.setId("help-words");
+    words.setId(id + "-words");
     words.getStyleClass().add("help");
     for (Manual.Block block : manual.blocks()) {
       if (block.kind() == Manual.Kind.HEADING) {
@@ -236,11 +252,11 @@ final class AboutScreen {
     ScrollPane scroll = new ScrollPane(words);
     scroll.setFitToWidth(true);
     scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-    return new Sheet(layers, "help", manual.title(), scroll)
+    return new Sheet(layers, id, manual.title(), scroll)
         .width(620)
         .tall()
         .air()
-        .button("help-ok", Texts.get("dialog.ok"), true, null)
+        .button(id + "-ok", Texts.get("dialog.ok"), true, null)
         .show();
   }
 

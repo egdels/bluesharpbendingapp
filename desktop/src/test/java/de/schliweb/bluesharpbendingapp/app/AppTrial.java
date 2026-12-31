@@ -103,6 +103,9 @@ class AppTrial {
     app.press("about-guide");
     picture("07_help");
     app.press("help-ok");
+    app.press("about-privacy");
+    picture("07_privacy");
+    app.press("privacy-ok");
     app.press("about-licenses");
     picture("08_licenses");
     app.press("license-4");
