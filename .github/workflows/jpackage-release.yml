@@ -55,7 +55,7 @@ jobs:
           GRADLE_OPTS: "-Dhttp.socketTimeout=30000 -Dhttp.connectionTimeout=30000"
 
       - name: Upload installer to GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           prerelease: ${{ inputs.tag != '' && inputs.tag != null }}
@@ -75,7 +75,7 @@ jobs:
 
       - name: Upload AppImage and zsync to GitHub Release (Linux only)
         if: runner.os == 'Linux'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           prerelease: ${{ inputs.tag != '' && inputs.tag != null }}
